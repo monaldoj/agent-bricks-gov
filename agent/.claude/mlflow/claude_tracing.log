@@ -1,0 +1,3 @@
+2026-12-10 16:16:39,029 - mlflow.claude_code.tracing - CLAUDE_TRACING - Stop hook: session=99326b3d-5322-4c90-bb30-ec6f789c0fcd, transcript=/Users/justin.monaldo/.claude/projects/-Users-justin-monaldo-Documents-experimentation-agent-bricks-gov/99326b3d-5322-4c90-bb30-ec6f789c0fcd.jsonl
+2026-12-10 16:16:39,033 - mlflow.claude_code.tracing - CLAUDE_TRACING - Creating MLflow trace for session: 99326b3d-5322-4c90-bb30-ec6f789c0fcd
+2026-12-10 16:16:55,125 - mlflow.claude_code.tracing - CLAUDE_TRACING - Created MLflow trace: trace:/pubsec_ai_catalog.ucode.433923488518456/c0734431d27752b02534b9299cd1d910

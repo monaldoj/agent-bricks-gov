@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Agent Bricks</title>
+    <link rel="icon" type="image/svg+xml" href="/ui-assets/agent-bricks-icon-full-color.svg" />
+    <link rel="stylesheet" href="/ui-assets/styles.css?v=2" />
+  </head>
+  <body>
+    <!-- Shared icon sprite. Icons are drawn with stroke="currentColor". -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false">
+      <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+      <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></symbol>
+      <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9l-3.8 3.8Z"/></symbol>
+      <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+      <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l3 8 4-16 3 8h4"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+      <symbol id="i-attach" viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+      <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+      <symbol id="i-bar" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15v3M12 10v8M17 6v12"/></symbol>
+      <symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></symbol>
+      <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></symbol>
+      <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+    </svg>
+
+    <div class="app" id="app">
+      <aside class="sidebar" id="sidebar" aria-label="Chats and agent context">
+        <div class="sidebar-head">
+          <div class="brand">
+            <img class="brand-mark" src="/ui-assets/agent-bricks-icon-full-color.svg" alt="" width="26" height="26" />
+            <div class="brand-copy">
+              <strong>Agent Bricks</strong>
+              <span id="brand-sub">LangGraph</span>
+            </div>
+          </div>
+          <button id="collapse-sidebar" class="icon-button" type="button" aria-label="Collapse sidebar" title="Collapse sidebar">
+            <svg class="icon" aria-hidden="true"><use href="#i-panel"/></svg>
+          </button>
+        </div>
+
+        <button id="new-session" class="new-chat" type="button" aria-label="New chat" title="New chat">
+          <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>
+          <span>New chat</span>
+        </button>
+
+        <nav class="sidebar-tabs" role="tablist" aria-label="Sidebar sections">
+          <button class="sidebar-tab active" type="button" role="tab" data-tab="chats" aria-selected="true" aria-controls="panel-chats" aria-label="Chats" title="Chats">
+            <svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg><span>Chats</span>
+          </button>
+          <button class="sidebar-tab" type="button" role="tab" data-tab="memory" aria-selected="false" aria-controls="panel-memory" aria-label="Memory" title="Memory">
+            <svg class="icon" aria-hidden="true"><use href="#i-database"/></svg><span>Memory</span>
+          </button>
+          <button class="sidebar-tab" type="button" role="tab" data-tab="tools" aria-selected="false" aria-controls="panel-tools" aria-label="Tools" title="Tools">
+            <svg class="icon" aria-hidden="true"><use href="#i-wrench"/></svg><span>Tools</span>
+          </button>
+        </nav>
+
+        <section id="panel-chats" class="sidebar-panel" role="tabpanel">
+          <label class="search-field">
+            <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+            <span class="sr-only">Search chats by title or content</span>
+            <input id="session-search-input" type="search" placeholder="Search chats" autocomplete="off" />
+          </label>
+          <div id="session-list" class="session-list" aria-live="polite">
+            <div class="state-empty">Loading chats…</div>
+          </div>
+        </section>
+
+        <section id="panel-memory" class="sidebar-panel" role="tabpanel" hidden>
+          <div class="panel-toolbar">
+            <div class="memory-store">
+              <strong id="memory-store-name">Memory store</strong>
+              <small id="memory-store-resource"></small>
+            </div>
+            <button id="memory-refresh" class="icon-button" type="button" aria-label="Refresh memory entries" title="Refresh">
+              <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>
+            </button>
+          </div>
+          <label class="field-label" for="memory-actor-input">Actor (you)</label>
+          <input id="memory-actor-input" class="text-input" type="text" value="" readonly aria-describedby="memory-actor-hint" autocomplete="off" spellcheck="false" />
+          <p id="memory-actor-hint" class="panel-hint">Only your own memories are shown. Read-only.</p>
+          <label class="search-field">
+            <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+            <span class="sr-only">Search memory entries</span>
+            <input id="memory-search-input" type="search" placeholder="Search memories" autocomplete="off" />
+          </label>
+          <div id="memory-count" class="panel-count"></div>
+          <div id="memory-entries" class="memory-entries" aria-live="polite">
+            <div class="state-empty">Loading memory…</div>
+          </div>
+        </section>
+
+        <section id="panel-tools" class="sidebar-panel" role="tabpanel" hidden>
+          <div class="panel-toolbar">
+            <strong class="panel-title">Agent tools</strong>
+            <button id="tools-refresh" class="icon-button" type="button" aria-label="Refresh tools" title="Refresh">
+              <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>
+            </button>
+          </div>
+          <div id="tools-body" class="tools-body" aria-live="polite">
+            <div class="state-empty">Loading tools…</div>
+          </div>
+        </section>
+
+        <div id="status-detail" class="status-detail" hidden></div>
+
+        <footer class="sidebar-footer">
+          <div class="status-grid">
+            <button class="status-chip" type="button" data-cap="sessions" aria-label="Sessions status">
+              <span id="session-status" class="status-dot" aria-hidden="true"></span>
+              <span class="status-label">Sessions</span>
+              <small id="session-mode-value">Checking…</small>
+            </button>
+            <button class="status-chip" type="button" data-cap="memory" aria-label="Memory status">
+              <span id="memory-status" class="status-dot" aria-hidden="true"></span>
+              <span class="status-label">Memory</span>
+              <small id="memory-mode-value">Checking…</small>
+            </button>
+            <button class="status-chip" type="button" data-cap="tracing" aria-label="Traces status">
+              <span id="tracing-status" class="status-dot" aria-hidden="true"></span>
+              <span class="status-label">Traces</span>
+              <small id="tracing-mode-value">Checking…</small>
+            </button>
+            <button class="status-chip" type="button" data-cap="tools" aria-label="Tools status">
+              <span id="tools-status" class="status-dot" aria-hidden="true"></span>
+              <span class="status-label">Tools</span>
+              <small id="tools-mode-value">Checking…</small>
+            </button>
+          </div>
+          <div class="viewer">
+            <span id="viewer-avatar" class="avatar" aria-hidden="true"></span>
+            <span id="viewer-value" class="viewer-name">Loading viewer…</span>
+            <button id="refresh-config" class="icon-button" type="button" aria-label="Refresh status" title="Refresh status">
+              <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>
+            </button>
+          </div>
+        </footer>
+      </aside>
+
+      <main class="main" aria-label="Agent chat">
+        <header class="main-header">
+          <div class="title-block">
+            <h1 id="conversation-title">New chat</h1>
+            <span id="run-status" class="run-status" role="status">Ready</span>
+          </div>
+          <div class="header-actions">
+            <button id="copy-session" class="session-chip" type="button" title="Copy session ID">
+              <code id="session-id">Loading…</code>
+              <span>Copy</span>
+            </button>
+            <button id="toggle-activity" class="text-button" type="button" aria-pressed="false" aria-controls="activity">
+              <svg class="icon" aria-hidden="true"><use href="#i-activity"/></svg><span>Activity</span>
+            </button>
+          </div>
+        </header>
+
+        <div class="chat-scroll" id="chat-scroll">
+          <div id="chat-log" class="chat-log" role="log" aria-live="polite" aria-busy="false">
+            <div id="empty-state" class="empty-state">
+              <img class="empty-logo" src="/ui-assets/agent-bricks-icon-full-color.svg" alt="" width="56" height="56" />
+              <h2>What would you like to know?</h2>
+              <p>Ask a question about your data or the agent's tools. Genie charts appear inline with each answer.</p>
+              <div class="prompt-grid">
+                <button type="button" class="prompt-chip" data-prompt="Use the get_current_time tool and explain what you did.">Use a tool</button>
+                <button type="button" class="prompt-chip" data-prompt="Remember in this conversation that my launch color is indigo. Do not use long-term memory.">Test session</button>
+                <button type="button" class="prompt-chip" data-prompt="Send a message to demo@databricks.com saying the Agent Bricks demo is ready. Use the send_message tool.">Trigger approval</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="composer-dock">
+          <div id="approval-panel" class="approval-panel" hidden>
+            <div class="approval-copy">
+              <p class="eyebrow">Approval required</p>
+              <p id="approval-summary">A tool is waiting for a decision.</p>
+            </div>
+            <div class="approval-actions">
+              <button id="reject-action" class="text-button" type="button">Reject</button>
+              <button id="approve-action" class="primary-button" type="button">Approve</button>
+            </div>
+          </div>
+
+          <form id="composer" class="composer">
+            <div id="document-list" class="document-list" aria-live="polite" hidden></div>
+            <label class="sr-only" for="prompt-input">Message the agent</label>
+            <textarea id="prompt-input" rows="1" placeholder="Ask a question…"></textarea>
+            <div class="composer-footer">
+              <div class="composer-controls">
+                <button id="attach-document" class="attach-button" type="button" title="Attach a document or image to this chat" aria-label="Attach a document or image">
+                  <svg class="icon" aria-hidden="true"><use href="#i-attach"/></svg>
+                </button>
+                <input id="document-input" type="file" multiple hidden accept=".pdf,.doc,.docx,.ppt,.pptx,.png,.jpg,.jpeg,.tif,.tiff">
+                <div class="mode-switcher" role="group" aria-label="Invocation mode">
+                  <button class="mode-button active" data-mode="streaming" type="button" title="Shows the answer as it's generated." aria-pressed="true">Streaming</button>
+                  <button class="mode-button" data-mode="background" type="button" title="Runs on the server, even if you close the tab." aria-pressed="false">Background</button>
+                  <button class="mode-button" data-mode="sync" type="button" title="Waits for the agent, then shows the full answer." aria-pressed="false">Foreground</button>
+                </div>
+                <span class="model-picker">
+                  <label class="sr-only" for="model-select">Agent model</label>
+                  <select id="model-select" title="Changes the model for this page; agent instructions and tools still run. Reload to reset." disabled>
+                    <option>Loading models…</option>
+                  </select>
+                </span>
+              </div>
+              <button id="send-button" class="send-button" type="submit" disabled>
+                <span class="sr-only">Send message</span>
+                <svg class="icon" aria-hidden="true"><use href="#i-send"/></svg>
+              </button>
+            </div>
+          </form>
+          <p class="disclaimer">AI-generated responses can be wrong. Verify important output.</p>
+        </div>
+      </main>
+
+      <aside id="activity" class="activity" aria-label="Runtime activity" hidden>
+        <div class="activity-head">
+          <h2>Activity</h2>
+          <div class="activity-actions">
+            <button id="clear-events" class="icon-button" type="button" aria-label="Clear activity" title="Clear activity">
+              <svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>
+            </button>
+            <button id="close-activity" class="icon-button" type="button" aria-label="Close activity" title="Close">
+              <svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>
+            </button>
+          </div>
+        </div>
+        <div id="event-filters" class="event-filters" role="group" aria-label="Filter events">
+          <button class="event-filter active" type="button" data-filter="all">All</button>
+          <button class="event-filter" type="button" data-filter="invocation">Invocation</button>
+          <button class="event-filter" type="button" data-filter="sessions">Sessions</button>
+          <button class="event-filter" type="button" data-filter="memory">Memory</button>
+          <button class="event-filter" type="button" data-filter="system">System</button>
+          <button class="event-filter" type="button" data-filter="error">Error</button>
+        </div>
+        <div id="event-log" class="event-log" role="log"></div>
+        <div id="event-detail" class="event-detail" hidden>
+          <div class="event-detail-head">
+            <span>Payload</span>
+            <button id="copy-event-detail" class="icon-button" type="button" aria-label="Copy payload" title="Copy payload">
+              <svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>
+            </button>
+          </div>
+          <pre id="event-detail-json"></pre>
+        </div>
+      </aside>
+    </div>
+
+    <div id="memory-modal" class="modal-backdrop" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="memory-modal-title">
+        <div class="modal-head">
+          <strong id="memory-modal-title" class="modal-title"></strong>
+          <button id="memory-modal-close" class="icon-button" type="button" aria-label="Close">
+            <svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>
+          </button>
+        </div>
+        <div class="modal-body"><pre id="memory-modal-body"></pre></div>
+        <div id="memory-modal-foot" class="modal-foot"></div>
+      </div>
+    </div>
+
+    <script src="/ui-assets/vendor/markdown-it-15.0.2.min.js" defer></script>
+    <script src="/ui-assets/vendor/vega.min.js" defer></script>
+    <script src="/ui-assets/vendor/vega-lite.min.js" defer></script>
+    <script src="/ui-assets/vendor/vega-embed.min.js" defer></script>
+    <script src="/ui-assets/genie-viz.js?v=3" defer></script>
+    <script src="/ui-assets/app.js?v=1" defer></script>
+  </body>
+</html>

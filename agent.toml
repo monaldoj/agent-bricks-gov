@@ -1,0 +1,14 @@
+schema_version = 1
+
+[agent]
+framework = "langgraph"
+server = "custom"
+deployment_name = "agent-bricks-gov"
+
+[tracing]
+experiment_name = "/Workspace/Users/justin.monaldo@databricks.com/agent-bricks-gov-exp"
+
+#[[tools]]
+#id = "genie_agent_customer_support"
+#auth = "user"
+#source = {kind = "genie_agent", space_id = "01f17634f62c1b3abc504f911f82c691"}

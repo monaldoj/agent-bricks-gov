@@ -1,5 +1,6 @@
 """Translate between Agent Bricks invocations and the framework-native agent entrypoint."""
 
+import logging
 from collections.abc import AsyncGenerator, AsyncIterator
 from typing import Any
 
@@ -14,6 +15,7 @@ from databricks_agentkit.langgraph.responses import checkpointed_messages
 from databricks_agentkit.langgraph.session_store import thread_config
 from databricks_agentkit.runtime.auth import AuthError
 
+logger = logging.getLogger(__name__)
 
 def _payload(value: Any) -> dict[str, Any]:
     if isinstance(value, list):
@@ -86,7 +88,11 @@ async def _invoke_agent(
         "documents": session_documents.context(document_scope(session_id, auth)),
     }
     if user_auth:
+        # auth carries the request's X-Forwarded-Access-Token (read by DurableAgentServer, never
+        # persisted). client_for("user") builds a WorkspaceClient from it for the model and tools.
         run_kwargs["workspace_client_for"] = auth.client_for
+    # Identity check for the app logs. Logs the mode only, never the token.
+    logger.info("agent turn auth: %s", "on-behalf-of-user" if user_auth else "app service principal")
     model = payload.get("model")
     model = model if isinstance(model, str) else None
     outputs = []

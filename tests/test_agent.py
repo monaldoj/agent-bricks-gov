@@ -86,13 +86,89 @@ def test_gpt_models_use_responses_api_and_others_keep_chat_completions(monkeypat
             built.append(kwargs)
 
     monkeypatch.setattr(agent_module, "_RoutedChatDatabricks", _RecordingChatModel)
-    monkeypatch.setattr(agent_module, "_app_workspace_client", lambda: "client")
 
-    agent_module._chat_model("system.ai.gpt-5-6-luna")
-    agent_module._chat_model("system.ai.claude-sonnet-5")
+    agent_module._chat_model("system.ai.gpt-5-6-luna", "user-client")
+    agent_module._chat_model("system.ai.claude-sonnet-5", "user-client")
 
     assert [kwargs["use_responses_api"] for kwargs in built] == [True, False]
     assert all(kwargs["use_ai_gateway"] for kwargs in built)
+    # The model authenticates with the client it is given (the signed-in user's under OBO).
+    assert all(kwargs["workspace_client"] == "user-client" for kwargs in built)
+
+
+def test_forwarded_access_token_reaches_the_agent_as_a_user_client(monkeypatch):
+    """End to end through the real server: X-Forwarded-Access-Token on /invocations becomes the
+    WorkspaceClient the agent uses for the model and MCP tools. Runs offline: the agent is stubbed."""
+    import uuid
+
+    from fastapi.testclient import TestClient
+
+    import runtime.adapter as adapter
+    from databricks_agentkit import DurableAgentServer
+    from databricks_agentkit.runtime.auth import InvocationAuthPolicy
+    from databricks_agentkit.runtime.store import InMemoryRuntimeStore
+
+    # Deployed-App mode: the runtime only trusts forwarded headers when it runs as a Databricks App.
+    monkeypatch.setenv("DATABRICKS_APP_NAME", "agent-bricks-gov")
+    monkeypatch.setenv("DATABRICKS_HOST", "https://workspace.example")
+    monkeypatch.delenv("DATABRICKS_AGENTBRICKS_RUNTIME_STORE_LOCAL", raising=False)
+
+    import databricks.sdk
+
+    # Record what the runtime builds the user client from. A real WorkspaceClient fetches host
+    # metadata on construction, which hangs for minutes against a fake host.
+    class _RecordingWorkspaceClient:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+
+    monkeypatch.setattr(databricks.sdk, "WorkspaceClient", _RecordingWorkspaceClient)
+
+    seen = {}
+
+    async def _no_events():
+        return
+        yield  # pragma: no cover
+
+    def fake_run_agent(agent_input, **kwargs):
+        built = kwargs["workspace_client_for"]("user").kwargs
+        seen.update(token=built["token"], host=built["host"], auth_type=built["auth_type"])
+        return _no_events()
+
+    monkeypatch.setattr(adapter, "run_agent", fake_run_agent)
+    monkeypatch.setattr(adapter.session_documents, "context", lambda scope: "")
+
+    # Same policy runtime/main.py uses, so this covers the server=custom path without [auth.user].
+    app = DurableAgentServer(
+        runtime_store=InMemoryRuntimeStore(),
+        auth_policy=InvocationAuthPolicy(user_required=True),
+    )
+    app.invoke(adapter.invoke)
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/invocations",
+            json={
+                "id": str(uuid.uuid4()),
+                "session_id": "s1",
+                "input": {"messages": [{"role": "user", "content": "hi"}]},
+            },
+            headers={
+                "X-Forwarded-Access-Token": "user-token-123",
+                "X-Forwarded-User": "someone@example.com",
+            },
+        )
+        missing = client.post(
+            "/api/invocations",
+            json={"id": str(uuid.uuid4()), "session_id": "s2", "input": {"messages": []}},
+        )
+
+    assert response.status_code == 200, response.text
+    assert seen == {
+        "token": "user-token-123",
+        "host": "https://workspace.example",
+        "auth_type": "pat",
+    }
+    # No forwarded token means no silent fallback to the app's service principal.
+    assert missing.status_code == 401
 
 
 def test_thread_config_from_session_id():

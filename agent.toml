@@ -5,6 +5,9 @@ framework = "langgraph"
 server = "custom"
 deployment_name = "agent-bricks-gov"
 
+#[auth.user]
+#required = true
+
 [tracing]
 experiment_name = "/Workspace/Users/justin.monaldo@databricks.com/agent-bricks-gov-exp"
 

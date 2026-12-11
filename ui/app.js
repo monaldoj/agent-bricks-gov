@@ -708,6 +708,8 @@ function handleInterrupt(interrupt) {
 
 function handleEvent(event) {
   addEvent(event?.type || "event", event);
+  // The connecting placeholder yields to the real output as soon as the agent starts producing it.
+  if (["delta", "message", "interrupt"].includes(event?.type)) clearProgress();
   if (event?.type === "delta") appendDelta(event.content);
   if (event?.type === "message") handleAgentMessage(event.message);
   if (event?.type === "interrupt") handleInterrupt(event);
@@ -716,6 +718,7 @@ function handleEvent(event) {
 }
 
 function handleOutput(output) {
+  if (output?.length) clearProgress();
   for (const item of output || []) {
     if (item?.type === "interrupt") handleInterrupt(item);
     else handleAgentMessage(item);
@@ -1400,6 +1403,9 @@ async function sendText(text, mode = state.mode) {
   state.lastAssistantBubble = null;
   appendMessage("user", content, "You");
   setBusy(true, mode === "background" ? "Starting background run" : mode === "streaming" ? "Streaming" : "Running");
+  // The agent can take a while to produce its first output (graph setup, tool discovery, first model call).
+  // Say so in the transcript until the first delta, message or interrupt arrives.
+  if (mode !== "background") showProgress("Connecting to agent…");
   try {
     // The chat enters the history with its first question, not when the page or chat is opened.
     if (state.config?.session.managed) await ensureManagedSession();

@@ -201,8 +201,12 @@ def _app_workspace_client() -> WorkspaceClient:
     """
     return workspace_client()
 
-def _chat_model(endpoint: str) -> _RoutedChatDatabricks:
+
+def _chat_model(endpoint: str, workspace: WorkspaceClient) -> _RoutedChatDatabricks:
     """The AI Gateway chat model for one ``system.ai.*`` model service.
+
+    ``workspace`` is the client the model call authenticates with: the signed-in user's client for
+    on-behalf-of-user calls, or the app's client when there is no request user (local dev).
 
     OpenAI GPT models reject function tools on the chat-completions route ("use /v1/responses"), and
     the agent always binds tools, so they go through the Responses API. Other models keep chat completions.
@@ -210,7 +214,7 @@ def _chat_model(endpoint: str) -> _RoutedChatDatabricks:
     name = endpoint.removeprefix("system.ai.").lower()
     return _RoutedChatDatabricks(
         endpoint=endpoint,
-        workspace_client=_app_workspace_client(),
+        workspace_client=workspace,
         use_ai_gateway=True,
         use_responses_api=name.startswith("gpt"),
     )
@@ -283,7 +287,10 @@ async def create_agent_graph(
     in-process store holds it.
     """
 
-    # OBO: resolve the signed-in user's client (falls back to app client)
+    # OBO: the user's client comes from X-Forwarded-Access-Token. DurableAgentServer reads the header
+    # per request (runtime/main.py forces this on), keeps it in memory only, and hands it to
+    # runtime/adapter.py as context.request_auth.client_for. Without a request user (local dev),
+    # this falls back to the app client.
     user_ws = workspace_client_for('user') if workspace_client_for else _app_workspace_client()
 
     ai_search_client = DatabricksMultiServerMCPClient([
@@ -337,7 +344,8 @@ async def create_agent_graph(
         # model=_RoutedChatDatabricks(
         #     endpoint=endpoint, workspace_client=_app_workspace_client(), use_ai_gateway=True
         # ),
-        model=_chat_model(model or MODEL),
+        # The model call runs as the signed-in user too (user_ws), so AI Gateway permissions are theirs.
+        model=_chat_model(model or MODEL, user_ws),
         tools=tools,
         system_prompt=_system_prompt(documents),
         middleware=[GenieVizMiddleware(fetch_rows=_genie_row_fetcher(user_ws))],
@@ -438,7 +446,10 @@ async def run_agent(
     actor = actor or session_id
     if graph is None:
         graph = await create_agent_graph(
-            actor, model, workspace_client_for=workspace_client_for, documents=documents
+            actor,
+            model,
+            workspace_client_for=workspace_client_for,
+            documents=documents,
         )
     config = thread_config(session_id, actor)
     if invocation_id:

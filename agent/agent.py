@@ -127,12 +127,17 @@ _CONTENT_BLOCK_TYPES = {"text", "reasoning", "thinking", "redacted_thinking", "r
 
 
 def _restore_content_blocks(message: Any) -> None:
-    """Undo databricks_langchain's JSON-encoding of list content, in place.
+    """Replace databricks_langchain's JSON-encoded block list with its visible text, in place.
 
     For models that return reasoning blocks (e.g. Claude Opus), databricks_langchain serializes the whole
-    content list into a plain string. That string then reaches the chat UI as visible text, signatures
-    and all. Only content that is exactly a JSON list of known content blocks is decoded; anything else,
-    including ordinary answer text, is left alone.
+    content list into a plain string, which would reach the chat UI as raw JSON. Only that case is
+    handled: content that is exactly a JSON list of known block types is reduced to its text blocks.
+    Anything else, including ordinary answer text, is left alone.
+
+    Reasoning blocks are dropped rather than kept as list content. Opus returns them with empty thinking
+    text, and Anthropic rejects a thinking block with no thinking text when it is sent back in history
+    ("each thinking block must contain thinking"). Keeping them also mixes lists and strings across
+    streamed chunks, which the endpoint rejects. Every chunk therefore stays a plain string.
     """
     content = getattr(message, "content", None)
     if not isinstance(content, str) or not content.startswith("["):
@@ -141,12 +146,17 @@ def _restore_content_blocks(message: Any) -> None:
         blocks = json.loads(content)
     except ValueError:
         return
-    if (
+    if not (
         isinstance(blocks, list)
         and blocks
         and all(isinstance(b, dict) and b.get("type") in _CONTENT_BLOCK_TYPES for b in blocks)
     ):
-        message.content = blocks
+        return
+    message.content = "".join(
+        b.get("text") or ""
+        for b in blocks
+        if b.get("type") == "text" and isinstance(b.get("text"), str)
+    )
 
 
 class _RoutedChatDatabricks(ChatDatabricks):

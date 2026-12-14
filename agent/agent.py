@@ -326,6 +326,17 @@ async def create_agent_graph(
         "genie-one", lambda: genie_one_client.get_tools()
     )
 
+    # web_search_client = DatabricksMultiServerMCPClient([
+    #     DatabricksMCPServer(
+    #         name="web-search",
+    #         url=f"{user_ws.config.host}/ai-gateway/mcp-services/system.ai.web_search",
+    #         workspace_client=user_ws,  # <-- user's client, not app's
+    #     ),
+    # ])
+    # web_search_tools = await _discover_with_retries(
+    #     "web-search", lambda: web_search_client.get_tools()
+    # )
+
     tools = [
         *memory_tools(actor),
         *visualizing_genie_tools(workspace_client_for=workspace_client_for),
@@ -337,6 +348,7 @@ async def create_agent_graph(
         *ai_search_tools,
         *genie_agent_tools,
         *genie_one_tools,
+        # *web_search_tools,
     ]
     # endpoint = model or MODEL
     return create_agent(

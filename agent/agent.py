@@ -1,21 +1,21 @@
-import asyncio
 import json
 import logging
 import os
-from collections.abc import AsyncGenerator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Callable
 from functools import lru_cache
 from typing import Any
 
 from databricks.sdk import WorkspaceClient
 from databricks_langchain import ChatDatabricks
-from databricks_langchain import DatabricksMCPServer, DatabricksMultiServerMCPClient
 from langchain.agents import create_agent
 from langchain.agents.middleware import HumanInTheLoopMiddleware
 from langchain.agents.middleware.human_in_the_loop import HITLResponse
 from langgraph.types import Command
 from pydantic import TypeAdapter, ValidationError
 
-from agent.mcps import build_mcp_servers
+from agent.default_model import MODEL
+from agent.mcps import discover_mcp_tools, discover_with_retries
+from agent.system_prompt import SYSTEM_PROMPT
 
 # Importing the tools package auto-registers every tool module.
 from agent.tools import all_tools
@@ -34,86 +34,12 @@ from databricks_agentkit.langgraph.session_store import (
     invocation_metadata,
 )
 from databricks_agentkit.runtime.auth import AuthError
-from databricks_agentkit.runtime.tool_manifest import resolve_model_service
 
 from agent.genie_tools import visualizing_genie_tools
 from agent.genie_viz import GenieVizMiddleware, RowFetcher
 from agent.tools.plot_chart import plot_chart
 
 logger = logging.getLogger(__name__)
-
-# MCP discovery is a network round trip to each server and fails intermittently. The package hides the
-# underlying error behind "Could not discover configured MCP tools", so retry with backoff before failing.
-_DISCOVERY_ATTEMPTS = 3
-_DISCOVERY_BACKOFF_SECONDS = 0.75
-
-
-async def _discover_with_retries(label: str, discover: Callable[[], Awaitable[list]]) -> list:
-    """Run one MCP tool discovery, retrying transient failures.
-
-    Authorization errors (a missing or rejected signed-in user credential) are not transient and are raised
-    immediately.
-    """
-    for attempt in range(1, _DISCOVERY_ATTEMPTS + 1):
-        try:
-            return await discover()
-        except AuthError as error:
-            if getattr(error, "code", "") != "MCP_TOOL_FAILED" or attempt == _DISCOVERY_ATTEMPTS:
-                raise
-            failure: Exception = error
-        except Exception as error:  # noqa: BLE001 - any transport failure is retried, then surfaced
-            if attempt == _DISCOVERY_ATTEMPTS:
-                raise
-            failure = error
-        logger.warning(
-            "MCP tool discovery for %s failed (attempt %d of %d): %s",
-            label,
-            attempt,
-            _DISCOVERY_ATTEMPTS,
-            failure,
-        )
-        await asyncio.sleep(_DISCOVERY_BACKOFF_SECONDS * attempt)
-    raise AssertionError("unreachable")
-
-# A Unity Catalog AI Gateway model service, served from the `system.ai` schema and queried through
-# the gateway (see `use_ai_gateway=True` below). Swap for any `system.ai.*` model service your
-# workspace exposes — the demo chat app's picker lists what's available.
-# `agentbricks experimental models bind` swaps this for a model service you own (wired in by `agentbricks deploy`
-# as AGENT_MODEL_SERVICE_AGENT), so `agentbricks experimental models upgrade` can change the model without a code
-# change.
-# MODEL = resolve_model_service() or "system.ai.claude-sonnet-4-5"
-
-MODEL = resolve_model_service() or "system.ai.claude-sonnet-5"
-
-SYSTEM_PROMPT = """You answer questions about the signed-in user's data by calling the Genie tools you are given.
-Genie runs each query as this user, so a permission error is a real answer: report it and do not work around it.
-
-Genie tools
-- Each configured Genie space has tools that share a prefix: <prefix>_ask, <prefix>_poll and
-  <prefix>_query_result. Call _ask with the question and keep the conversation_id and message_id it returns.
-- If a reply has timed_out set, call _poll with those IDs. Never resubmit a question that already has a message ID.
-- To read rows, call _query_result with the conversation_id, message_id and a query attachment's attachment_id.
-  Check status before you interpret rows. If truncated is true, say the result was cut short.
-- When you state a number, name the metric and say which Genie answer it came from.
-
-Long-term memory (remember, recall, forget, list_memories)
-- At the start of a data question, call recall for the user's preferred metrics, business terms and recurring
-  filters, and apply what it returns.
-- Save only what the user says about how they work, filed under these topics: preferred-metrics, domain-terms,
-  recurring-filters, user-preferences. Never store row data, customer details or credentials.
-- Call forget when the user asks you to, or when a remembered fact is no longer true.
-
-Structured results
-- When Genie returns query results or chart metadata, write a short explanation of what the data shows.
-  Do not repeat the rows and do not write JSON. The runtime attaches the SQL, rows, IDs and chart metadata
-  to your reply as a fenced genie-viz block.
-
-Charts
-- When the user asks for a chart, graph, plot or visualization, call plot_chart with the data you have.
-  It works with or without Genie. Pass only values you have actually read; never invent numbers.
-- The chart appears below your reply in the same interactive view as Genie charts. Describe what it shows
-  in a short explanation. Do not write JSON or repeat the rows.
-"""
 
 
 # Tools that require human approval before they run. Map a tool name to True to allow every decision
@@ -293,62 +219,16 @@ async def create_agent_graph(
     # this falls back to the app client.
     user_ws = workspace_client_for('user') if workspace_client_for else _app_workspace_client()
 
-    ai_search_client = DatabricksMultiServerMCPClient([
-        DatabricksMCPServer(
-            name="ai-search",
-            url=f"{user_ws.config.host}/api/2.0/mcp/vector-search/justinm/agents_lab/product_docs_vs",
-            workspace_client=user_ws,  # <-- user's client, not app's
-        ),
-    ])
-    ai_search_tools = await _discover_with_retries(
-        "ai-search", lambda: ai_search_client.get_tools()
-    )
-
-    genie_agent_client = DatabricksMultiServerMCPClient([
-        DatabricksMCPServer(
-            name="genie-agent",
-            url=f"{user_ws.config.host}/api/2.0/mcp/genie/01f17634f62c1b3abc504f911f82c691",
-            workspace_client=user_ws,  # <-- user's client, not app's
-        ),
-    ])
-    genie_agent_tools = await _discover_with_retries(
-        "genie-agent", lambda: genie_agent_client.get_tools()
-    )
-
-    genie_one_client = DatabricksMultiServerMCPClient([
-        DatabricksMCPServer(
-            name="genie-one",
-            url=f"{user_ws.config.host}/ai-gateway/mcp-services/system.ai.genie_one_mcp",
-            workspace_client=user_ws,  # <-- user's client, not app's
-        ),
-    ])
-    genie_one_tools = await _discover_with_retries(
-        "genie-one", lambda: genie_one_client.get_tools()
-    )
-
-    # web_search_client = DatabricksMultiServerMCPClient([
-    #     DatabricksMCPServer(
-    #         name="web-search",
-    #         url=f"{user_ws.config.host}/ai-gateway/mcp-services/system.ai.web_search",
-    #         workspace_client=user_ws,  # <-- user's client, not app's
-    #     ),
-    # ])
-    # web_search_tools = await _discover_with_retries(
-    #     "web-search", lambda: web_search_client.get_tools()
-    # )
-
     tools = [
         *memory_tools(actor),
         *visualizing_genie_tools(workspace_client_for=workspace_client_for),
         plot_chart,
-        *await _discover_with_retries(
+        *await discover_with_retries(
             "configured MCP servers",
             lambda: mcp_tools(workspace_client_for=workspace_client_for),
         ),
-        *ai_search_tools,
-        *genie_agent_tools,
-        *genie_one_tools,
-        # *web_search_tools,
+        # MCP servers listed in agent/mcps.py (MCP_SERVERS), connected as the signed-in user.
+        *await discover_mcp_tools(user_ws),
     ]
     # endpoint = model or MODEL
     return create_agent(
@@ -364,7 +244,7 @@ async def create_agent_graph(
         checkpointer=checkpointer(),
     )
 
-    #mcp = await mcp_tools(build_mcp_servers(), workspace_client_for=workspace_client_for)
+    #mcp = await mcp_tools(workspace_client_for=workspace_client_for)
     #tools = [
     #    *all_tools(),
     #    *memory_tools(actor),

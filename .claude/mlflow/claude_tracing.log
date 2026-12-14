@@ -69,3 +69,13 @@
 2026-12-14 11:53:55,823 - mlflow.claude_code.tracing - CLAUDE_TRACING - Creating MLflow trace for session: eb77b108-d031-4396-b70f-439cd91e2415
 2026-12-14 11:53:56,622 - mlflow.claude_code.tracing - WARNING - Failed to update trace metadata and previews: 'NoneType' object has no attribute 'info'
 2026-12-14 11:53:56,622 - mlflow.claude_code.tracing - CLAUDE_TRACING - Created MLflow trace: MLFLOW_NO_OP_SPAN_TRACE_ID
+2026-12-14 12:13:28,297 - mlflow.claude_code.tracing - WARNING - Failed to set experiment: 401: Credential was not sent or was of an unsupported type for this API. [ReqId: 0dc51c1d-d1ee-4d67-9c21-b767329ae0f3]
+2026-12-14 12:13:28,299 - mlflow.claude_code.tracing - CLAUDE_TRACING - Stop hook: session=c892d1bc-d486-48b7-bced-47a43d6a5334, transcript=/Users/justin.monaldo/.claude/projects/-Users-justin-monaldo-Documents-experimentation-agent-bricks-gov/c892d1bc-d486-48b7-bced-47a43d6a5334.jsonl
+2026-12-14 12:13:28,303 - mlflow.claude_code.tracing - CLAUDE_TRACING - Creating MLflow trace for session: c892d1bc-d486-48b7-bced-47a43d6a5334
+2026-12-14 12:13:29,091 - mlflow.claude_code.tracing - WARNING - Failed to update trace metadata and previews: 'NoneType' object has no attribute 'info'
+2026-12-14 12:13:29,092 - mlflow.claude_code.tracing - CLAUDE_TRACING - Created MLflow trace: MLFLOW_NO_OP_SPAN_TRACE_ID
+2026-12-14 12:20:06,471 - mlflow.claude_code.tracing - WARNING - Failed to set experiment: 401: Credential was not sent or was of an unsupported type for this API. [ReqId: 5443ed3d-e94a-4e0a-a053-97a96b2b27b0]
+2026-12-14 12:20:06,472 - mlflow.claude_code.tracing - CLAUDE_TRACING - Stop hook: session=c892d1bc-d486-48b7-bced-47a43d6a5334, transcript=/Users/justin.monaldo/.claude/projects/-Users-justin-monaldo-Documents-experimentation-agent-bricks-gov/c892d1bc-d486-48b7-bced-47a43d6a5334.jsonl
+2026-12-14 12:20:06,477 - mlflow.claude_code.tracing - CLAUDE_TRACING - Creating MLflow trace for session: c892d1bc-d486-48b7-bced-47a43d6a5334
+2026-12-14 12:20:07,171 - mlflow.claude_code.tracing - WARNING - Failed to update trace metadata and previews: 'NoneType' object has no attribute 'info'
+2026-12-14 12:20:07,171 - mlflow.claude_code.tracing - CLAUDE_TRACING - Created MLflow trace: MLFLOW_NO_OP_SPAN_TRACE_ID

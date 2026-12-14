@@ -203,11 +203,6 @@
                   <svg class="icon" aria-hidden="true"><use href="#i-attach"/></svg>
                 </button>
                 <input id="document-input" type="file" multiple hidden accept=".pdf,.doc,.docx,.ppt,.pptx,.png,.jpg,.jpeg,.tif,.tiff">
-                <div class="mode-switcher" role="group" aria-label="Invocation mode">
-                  <button class="mode-button active" data-mode="streaming" type="button" title="Shows the answer as it's generated." aria-pressed="true">Streaming</button>
-                  <button class="mode-button" data-mode="background" type="button" title="Runs on the server, even if you close the tab." aria-pressed="false">Background</button>
-                  <button class="mode-button" data-mode="sync" type="button" title="Waits for the agent, then shows the full answer." aria-pressed="false">Foreground</button>
-                </div>
                 <span class="model-picker">
                   <label class="sr-only" for="model-select">Agent model</label>
                   <select id="model-select" title="Changes the model for this page; agent instructions and tools still run. Reload to reset." disabled>

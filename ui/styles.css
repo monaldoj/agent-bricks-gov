@@ -1683,30 +1683,6 @@ select:disabled {
   background: var(--accent-soft);
 }
 
-.mode-switcher {
-  display: inline-flex;
-  padding: 2px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-}
-
-.mode-button {
-  height: 26px;
-  padding: 0 9px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.mode-button.active {
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: var(--shadow-sm);
-}
-
 .model-picker select {
   height: 28px;
   max-width: 260px;
@@ -2075,10 +2051,6 @@ select:disabled {
 
   .main-header {
     padding: 0 12px;
-  }
-
-  .mode-button {
-    padding: 0 6px;
   }
 }
 

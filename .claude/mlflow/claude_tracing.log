@@ -79,3 +79,58 @@
 2026-12-14 12:20:06,477 - mlflow.claude_code.tracing - CLAUDE_TRACING - Creating MLflow trace for session: c892d1bc-d486-48b7-bced-47a43d6a5334
 2026-12-14 12:20:07,171 - mlflow.claude_code.tracing - WARNING - Failed to update trace metadata and previews: 'NoneType' object has no attribute 'info'
 2026-12-14 12:20:07,171 - mlflow.claude_code.tracing - CLAUDE_TRACING - Created MLflow trace: MLFLOW_NO_OP_SPAN_TRACE_ID
+2026-12-14 12:45:26,476 - mlflow.claude_code.tracing - WARNING - Failed to set experiment: 401: Credential was not sent or was of an unsupported type for this API. [ReqId: 3502954d-0e75-4569-a54b-d681ab90329d]
+2026-12-14 12:45:26,477 - mlflow.claude_code.tracing - CLAUDE_TRACING - Stop hook: session=c892d1bc-d486-48b7-bced-47a43d6a5334, transcript=/Users/justin.monaldo/.claude/projects/-Users-justin-monaldo-Documents-experimentation-agent-bricks-gov/c892d1bc-d486-48b7-bced-47a43d6a5334.jsonl
+2026-12-14 12:45:26,481 - mlflow.claude_code.tracing - CLAUDE_TRACING - Creating MLflow trace for session: c892d1bc-d486-48b7-bced-47a43d6a5334
+2026-12-14 12:45:27,201 - mlflow.claude_code.tracing - WARNING - Failed to update trace metadata and previews: 'NoneType' object has no attribute 'info'
+2026-12-14 12:45:27,201 - mlflow.claude_code.tracing - CLAUDE_TRACING - Created MLflow trace: MLFLOW_NO_OP_SPAN_TRACE_ID
+2026-12-14 15:34:22,628 - mlflow.claude_code.tracing - WARNING - Failed to set experiment: 401: Credential was not sent or was of an unsupported type for this API. [ReqId: aef35a46-c1bd-4c03-a531-ac9e2ed55bcd]
+2026-12-14 15:34:22,631 - mlflow.claude_code.tracing - CLAUDE_TRACING - Stop hook: session=b42227e5-862c-4475-8013-c9883a215f5b, transcript=/Users/justin.monaldo/.claude/projects/-Users-justin-monaldo-Documents-experimentation-agent-bricks-gov/b42227e5-862c-4475-8013-c9883a215f5b.jsonl
+2026-12-14 15:34:22,639 - mlflow.claude_code.tracing - CLAUDE_TRACING - Creating MLflow trace for session: b42227e5-862c-4475-8013-c9883a215f5b
+2026-12-14 15:34:23,429 - mlflow.claude_code.tracing - WARNING - Failed to update trace metadata and previews: 'NoneType' object has no attribute 'info'
+2026-12-14 15:34:23,429 - mlflow.claude_code.tracing - CLAUDE_TRACING - Created MLflow trace: MLFLOW_NO_OP_SPAN_TRACE_ID
+2026-12-14 16:09:06,189 - mlflow.claude_code.tracing - WARNING - Failed to set experiment: 401: Credential was not sent or was of an unsupported type for this API. [ReqId: 91471a77-d67f-4716-8346-5a87c11de664]
+2026-12-14 16:09:06,191 - mlflow.claude_code.tracing - CLAUDE_TRACING - Stop hook: session=b42227e5-862c-4475-8013-c9883a215f5b, transcript=/Users/justin.monaldo/.claude/projects/-Users-justin-monaldo-Documents-experimentation-agent-bricks-gov/b42227e5-862c-4475-8013-c9883a215f5b.jsonl
+2026-12-14 16:09:06,203 - mlflow.claude_code.tracing - CLAUDE_TRACING - Creating MLflow trace for session: b42227e5-862c-4475-8013-c9883a215f5b
+2026-12-14 16:09:07,044 - mlflow.claude_code.tracing - WARNING - Failed to update trace metadata and previews: 'NoneType' object has no attribute 'info'
+2026-12-14 16:09:07,044 - mlflow.claude_code.tracing - CLAUDE_TRACING - Created MLflow trace: MLFLOW_NO_OP_SPAN_TRACE_ID
+2026-12-14 16:16:45,850 - mlflow.claude_code.tracing - WARNING - Failed to set experiment: 401: Credential was not sent or was of an unsupported type for this API. [ReqId: 225e22f6-4e9a-4b27-89ff-d9fb89c4d306]
+2026-12-14 16:16:45,851 - mlflow.claude_code.tracing - CLAUDE_TRACING - Stop hook: session=5f5b0e24-3a59-4ca4-b63d-62e9bfed051c, transcript=/Users/justin.monaldo/.claude/projects/-Users-justin-monaldo-Documents-experimentation-agent-bricks-gov/5f5b0e24-3a59-4ca4-b63d-62e9bfed051c.jsonl
+2026-12-14 16:16:45,854 - mlflow.claude_code.tracing - CLAUDE_TRACING - Creating MLflow trace for session: 5f5b0e24-3a59-4ca4-b63d-62e9bfed051c
+2026-12-14 16:16:46,600 - mlflow.claude_code.tracing - WARNING - Failed to update trace metadata and previews: 'NoneType' object has no attribute 'info'
+2026-12-14 16:16:46,601 - mlflow.claude_code.tracing - CLAUDE_TRACING - Created MLflow trace: MLFLOW_NO_OP_SPAN_TRACE_ID
+2026-12-14 16:17:56,323 - mlflow.claude_code.tracing - WARNING - Failed to set experiment: 401: Credential was not sent or was of an unsupported type for this API. [ReqId: 20923f12-e47a-43f2-90b2-88d30faacb2e]
+2026-12-14 16:17:56,325 - mlflow.claude_code.tracing - CLAUDE_TRACING - Stop hook: session=5f5b0e24-3a59-4ca4-b63d-62e9bfed051c, transcript=/Users/justin.monaldo/.claude/projects/-Users-justin-monaldo-Documents-experimentation-agent-bricks-gov/5f5b0e24-3a59-4ca4-b63d-62e9bfed051c.jsonl
+2026-12-14 16:17:56,330 - mlflow.claude_code.tracing - CLAUDE_TRACING - Creating MLflow trace for session: 5f5b0e24-3a59-4ca4-b63d-62e9bfed051c
+2026-12-14 16:17:57,098 - mlflow.claude_code.tracing - WARNING - Failed to update trace metadata and previews: 'NoneType' object has no attribute 'info'
+2026-12-14 16:17:57,099 - mlflow.claude_code.tracing - CLAUDE_TRACING - Created MLflow trace: MLFLOW_NO_OP_SPAN_TRACE_ID
+2026-12-14 16:21:22,871 - mlflow.claude_code.tracing - WARNING - Failed to set experiment: 401: Credential was not sent or was of an unsupported type for this API. [ReqId: d7694111-c748-4d9d-8cc4-49ad3c46a281]
+2026-12-14 16:21:22,872 - mlflow.claude_code.tracing - CLAUDE_TRACING - Stop hook: session=5f5b0e24-3a59-4ca4-b63d-62e9bfed051c, transcript=/Users/justin.monaldo/.claude/projects/-Users-justin-monaldo-Documents-experimentation-agent-bricks-gov/5f5b0e24-3a59-4ca4-b63d-62e9bfed051c.jsonl
+2026-12-14 16:21:22,878 - mlflow.claude_code.tracing - CLAUDE_TRACING - Creating MLflow trace for session: 5f5b0e24-3a59-4ca4-b63d-62e9bfed051c
+2026-12-14 16:21:23,671 - mlflow.claude_code.tracing - WARNING - Failed to update trace metadata and previews: 'NoneType' object has no attribute 'info'
+2026-12-14 16:21:23,672 - mlflow.claude_code.tracing - CLAUDE_TRACING - Created MLflow trace: MLFLOW_NO_OP_SPAN_TRACE_ID
+2026-12-14 16:24:37,584 - mlflow.claude_code.tracing - WARNING - Failed to set experiment: 401: Credential was not sent or was of an unsupported type for this API. [ReqId: cb4497e1-d2d2-4de5-b3fc-ede710b3be75]
+2026-12-14 16:24:37,585 - mlflow.claude_code.tracing - CLAUDE_TRACING - Stop hook: session=5f5b0e24-3a59-4ca4-b63d-62e9bfed051c, transcript=/Users/justin.monaldo/.claude/projects/-Users-justin-monaldo-Documents-experimentation-agent-bricks-gov/5f5b0e24-3a59-4ca4-b63d-62e9bfed051c.jsonl
+2026-12-14 16:24:37,590 - mlflow.claude_code.tracing - CLAUDE_TRACING - Creating MLflow trace for session: 5f5b0e24-3a59-4ca4-b63d-62e9bfed051c
+2026-12-14 16:24:38,214 - mlflow.claude_code.tracing - WARNING - Failed to update trace metadata and previews: 'NoneType' object has no attribute 'info'
+2026-12-14 16:24:38,214 - mlflow.claude_code.tracing - CLAUDE_TRACING - Created MLflow trace: MLFLOW_NO_OP_SPAN_TRACE_ID
+2026-12-14 16:27:35,159 - mlflow.claude_code.tracing - WARNING - Failed to set experiment: 401: Credential was not sent or was of an unsupported type for this API. [ReqId: 3a9db3b4-792f-491d-ad2e-a65c881fde59]
+2026-12-14 16:27:35,160 - mlflow.claude_code.tracing - CLAUDE_TRACING - Stop hook: session=5f5b0e24-3a59-4ca4-b63d-62e9bfed051c, transcript=/Users/justin.monaldo/.claude/projects/-Users-justin-monaldo-Documents-experimentation-agent-bricks-gov/5f5b0e24-3a59-4ca4-b63d-62e9bfed051c.jsonl
+2026-12-14 16:27:35,168 - mlflow.claude_code.tracing - CLAUDE_TRACING - Creating MLflow trace for session: 5f5b0e24-3a59-4ca4-b63d-62e9bfed051c
+2026-12-14 16:27:35,893 - mlflow.claude_code.tracing - WARNING - Failed to update trace metadata and previews: 'NoneType' object has no attribute 'info'
+2026-12-14 16:27:35,893 - mlflow.claude_code.tracing - CLAUDE_TRACING - Created MLflow trace: MLFLOW_NO_OP_SPAN_TRACE_ID
+2026-12-14 16:42:02,913 - mlflow.claude_code.tracing - WARNING - Failed to set experiment: 401: Credential was not sent or was of an unsupported type for this API. [ReqId: f1877180-4add-40b9-98a1-083181850d05]
+2026-12-14 16:42:02,914 - mlflow.claude_code.tracing - CLAUDE_TRACING - Stop hook: session=5f5b0e24-3a59-4ca4-b63d-62e9bfed051c, transcript=/Users/justin.monaldo/.claude/projects/-Users-justin-monaldo-Documents-experimentation-agent-bricks-gov/5f5b0e24-3a59-4ca4-b63d-62e9bfed051c.jsonl
+2026-12-14 16:42:02,924 - mlflow.claude_code.tracing - CLAUDE_TRACING - Creating MLflow trace for session: 5f5b0e24-3a59-4ca4-b63d-62e9bfed051c
+2026-12-14 16:42:03,690 - mlflow.claude_code.tracing - WARNING - Failed to update trace metadata and previews: 'NoneType' object has no attribute 'info'
+2026-12-14 16:42:03,690 - mlflow.claude_code.tracing - CLAUDE_TRACING - Created MLflow trace: MLFLOW_NO_OP_SPAN_TRACE_ID
+2026-12-14 16:44:08,364 - mlflow.claude_code.tracing - WARNING - Failed to set experiment: 401: Credential was not sent or was of an unsupported type for this API. [ReqId: d102c656-2a14-4c9a-be16-0a3635e180ac]
+2026-12-14 16:44:08,364 - mlflow.claude_code.tracing - CLAUDE_TRACING - Stop hook: session=5f5b0e24-3a59-4ca4-b63d-62e9bfed051c, transcript=/Users/justin.monaldo/.claude/projects/-Users-justin-monaldo-Documents-experimentation-agent-bricks-gov/5f5b0e24-3a59-4ca4-b63d-62e9bfed051c.jsonl
+2026-12-14 16:44:08,371 - mlflow.claude_code.tracing - CLAUDE_TRACING - Creating MLflow trace for session: 5f5b0e24-3a59-4ca4-b63d-62e9bfed051c
+2026-12-14 16:44:09,045 - mlflow.claude_code.tracing - WARNING - Failed to update trace metadata and previews: 'NoneType' object has no attribute 'info'
+2026-12-14 16:44:09,045 - mlflow.claude_code.tracing - CLAUDE_TRACING - Created MLflow trace: MLFLOW_NO_OP_SPAN_TRACE_ID
+2026-12-14 16:52:01,518 - mlflow.claude_code.tracing - WARNING - Failed to set experiment: 401: Credential was not sent or was of an unsupported type for this API. [ReqId: 67fabdad-5beb-4079-a6a0-780756da34b2]
+2026-12-14 16:52:01,520 - mlflow.claude_code.tracing - CLAUDE_TRACING - Stop hook: session=5f5b0e24-3a59-4ca4-b63d-62e9bfed051c, transcript=/Users/justin.monaldo/.claude/projects/-Users-justin-monaldo-Documents-experimentation-agent-bricks-gov/5f5b0e24-3a59-4ca4-b63d-62e9bfed051c.jsonl
+2026-12-14 16:52:01,533 - mlflow.claude_code.tracing - CLAUDE_TRACING - Creating MLflow trace for session: 5f5b0e24-3a59-4ca4-b63d-62e9bfed051c
+2026-12-14 16:52:02,299 - mlflow.claude_code.tracing - WARNING - Failed to update trace metadata and previews: 'NoneType' object has no attribute 'info'
+2026-12-14 16:52:02,300 - mlflow.claude_code.tracing - CLAUDE_TRACING - Created MLflow trace: MLFLOW_NO_OP_SPAN_TRACE_ID

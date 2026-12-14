@@ -211,15 +211,12 @@ def _discover_chat_models() -> list[str]:
     return _rank_models(default, names)
 
 
-# The framework this overlay's agent.toml declares; load_tools rejects a manifest for another one.
-_FRAMEWORK = "langgraph"
-# Readable type names for the agent.toml [[tools]] kinds, shown as badges in the Tools pane.
+# Readable type names for the agent/mcps.py MCP_SERVERS types, shown as badges in the Tools pane.
 _TOOL_LABELS = {
-    "mcp": "MCP service",
-    "uc_function": "UC function",
-    "genie_one": "Genie One",
-    "genie_agent": "Genie Agent",
-    "sandbox": "Sandbox",
+    "genie-agent": "Genie Agent",
+    "ai-search": "AI Search",
+    "genie-one": "Genie One",
+    "web-search": "Web search",
 }
 # The `agentbricks tools add` recipes the Tools pane offers to copy (the ones
 # `agentbricks tools list` prints), plus the command that discovers more MCP services.
@@ -254,39 +251,31 @@ _ADD_COMMANDS = (
 
 
 def _connected_tools() -> list[dict[str, str]]:
-    """The managed ``[[tools]]`` bindings in agent.toml, in manifest order.
+    """The MCP servers configured in ``agent/mcps.py`` (``MCP_SERVERS``), in list order.
 
-    Uses the same parser the adapters use, re-reading agent.toml on every call so a binding added or
-    removed with ``agentbricks tools add``/``remove`` shows up without restarting the app.
+    This is the list the agent actually connects to each turn, so the pane matches what the agent can
+    use. Every server is reached as the signed-in user (OBO), hence ``auth`` is always ``"user"``.
     """
-    from databricks_agentkit.runtime.tool_manifest import load_tools
+    from agent import mcps
 
-    connected = []
-    for tool in load_tools(expected_framework=_FRAMEWORK):
-        if tool.kind == "sandbox":
-            source = ", ".join(f"{scope.kind}:{scope.value}" for scope in tool.downscope)
-            source = source or tool.service or ""
-        else:
-            source = tool.service or tool.function or tool.space_id or ""
-        connected.append(
-            {
-                "id": tool.id,
-                "kind": tool.kind,
-                "label": _TOOL_LABELS.get(tool.kind, tool.kind),
-                "source": source,
-                # Unset auth runs as the app, matching the adapters' `tool.auth or "app"`.
-                "auth": tool.auth or "app",
-            }
-        )
-    return connected
+    return [
+        {
+            "id": spec.get("name", ""),
+            "kind": spec.get("type", ""),
+            "label": _TOOL_LABELS.get(spec.get("type", ""), spec.get("type", "")),
+            "source": mcps.resource_id(spec),
+            "auth": "user",
+        }
+        for spec in mcps.MCP_SERVERS
+    ]
 
 
 def _local_tools() -> list[dict[str, str]]:
-    """The Python tools the agent is built with (``agent.tools.all_tools()``), imported lazily."""
-    from agent.tools import all_tools
+    """The Python tools the agent is built with (``agent.agent.CODE_TOOLS``), imported lazily."""
+    from agent.agent import CODE_TOOLS
 
     local = []
-    for tool in all_tools():
+    for tool in CODE_TOOLS:
         lines = (getattr(tool, "description", "") or "").strip().splitlines()
         local.append({"name": tool.name, "description": lines[0].strip() if lines else ""})
     return local
@@ -297,14 +286,14 @@ def _tools() -> dict[str, Any]:
     errors: list[dict[str, str]] = []
     try:
         connected = _connected_tools()
-    except Exception as exc:  # noqa: BLE001 - surface a bad agent.toml in the pane, not as a 500
+    except Exception as exc:  # noqa: BLE001 - surface a broken agent/mcps.py in the pane, not as a 500
         connected = []
-        errors.append({"section": "connected", "message": str(exc)})
+        errors.append({"section": "connected", "message": f"Could not load agent/mcps.py: {exc}"})
     try:
         local = _local_tools()
-    except Exception as exc:  # noqa: BLE001 - surface a broken agent.tools import in the pane
+    except Exception as exc:  # noqa: BLE001 - surface a broken agent import in the pane
         local = []
-        errors.append({"section": "local", "message": f"Could not load agent.tools: {exc}"})
+        errors.append({"section": "local", "message": f"Could not load the agent's code tools: {exc}"})
     return {
         "connected": connected,
         "local": local,

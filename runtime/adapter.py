@@ -1,6 +1,7 @@
 """Translate between Agent Bricks invocations and the framework-native agent entrypoint."""
 
 import logging
+import time
 from collections.abc import AsyncGenerator, AsyncIterator
 from typing import Any
 
@@ -105,6 +106,10 @@ async def _invoke_agent(
             )
         ]
         run_kwargs["graph"] = graph
+    # TEMPORARY [timing]: where the time goes between the last streamed delta and the next message.
+    turn_start = time.perf_counter()
+    last_delta: float | None = None
+    first_event = True
     async for event in _serialize_events(
         run_agent(
             agent_input,
@@ -115,9 +120,28 @@ async def _invoke_agent(
             **run_kwargs,
         )
     ):
+        now = time.perf_counter()
+        kind = event.get("type")
+        if first_event:
+            print(f"[timing] turn.first_event type={kind} ms={(now - turn_start) * 1000:.0f}", flush=True)
+            first_event = False
+        if kind == "delta":
+            last_delta = now
+        elif last_delta is not None:
+            print(
+                f"[timing] turn.last_delta_to_{kind} ms={(now - last_delta) * 1000:.0f} "
+                f"session={session_id}",
+                flush=True,
+            )
+            last_delta = None
+        emit_start = time.perf_counter()
         await context.emit(event)
+        emit_ms = (time.perf_counter() - emit_start) * 1000
+        if emit_ms > 200:
+            print(f"[timing] turn.emit type={kind} ms={emit_ms:.0f}", flush=True)
         if event.get("type") in ("message", "interrupt"):
             outputs.append(event)
+    print(f"[timing] turn.total ms={(time.perf_counter() - turn_start) * 1000:.0f}", flush=True)
 
     interrupted = bool(outputs and outputs[-1].get("type") == "interrupt")
     return {

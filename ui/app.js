@@ -69,7 +69,6 @@ const elements = {
   documentList: document.querySelector("#document-list"),
   promptInput: document.querySelector("#prompt-input"),
   sendButton: document.querySelector("#send-button"),
-  modeButtons: [...document.querySelectorAll(".mode-button")],
   modelSelect: document.querySelector("#model-select"),
   activity: document.querySelector("#activity"),
   clearEvents: document.querySelector("#clear-events"),
@@ -250,7 +249,10 @@ function updateSendState() {
 
 function setBusy(busy, label = "Working") {
   state.busy = busy;
-  if (!busy) clearProgress();
+  if (!busy) {
+    cancelFinishingUp();
+    clearProgress();
+  }
   elements.chatLog.setAttribute("aria-busy", String(busy));
   updateSendState();
   elements.promptInput.disabled = busy;
@@ -258,9 +260,6 @@ function setBusy(busy, label = "Working") {
   elements.rejectAction.disabled = busy;
   elements.newSession.disabled = busy;
   elements.modelSelect.disabled = busy || elements.modelSelect.options.length <= 1;
-  elements.modeButtons.forEach((button) => {
-    button.disabled = busy;
-  });
   document.querySelectorAll(".session-open-button").forEach((button) => {
     button.disabled = busy;
   });
@@ -662,6 +661,37 @@ function clearProgress() {
   progressLine = null;
 }
 
+// After the last text delta the server can still be busy for a while (final model message, Genie
+// result fetches, checkpoint writes) before the "message" event arrives and the turn ends. If the
+// stream goes quiet after a delta, say so inline so it's clear why a new message can't be sent yet.
+const FINISHING_UP_DELAY_MS = 1200;
+let finishingUpTimer = null;
+let finishingUpShown = false;
+
+function cancelFinishingUp() {
+  window.clearTimeout(finishingUpTimer);
+  finishingUpTimer = null;
+  // More output arrived after all (e.g. another tool round): put the header status back.
+  if (finishingUpShown && state.busy) setStatus("Streaming", "busy");
+  finishingUpShown = false;
+}
+
+// The final answer: an assistant message that asks for no further tool calls.
+function isFinalAnswer(message) {
+  return normalizeRole(message) === "assistant" && !message?.tool_calls?.length;
+}
+
+function scheduleFinishingUp() {
+  cancelFinishingUp();
+  finishingUpTimer = window.setTimeout(() => {
+    finishingUpTimer = null;
+    if (!state.busy) return;
+    finishingUpShown = true;
+    showProgress("Finishing up…");
+    setStatus("Finishing up", "busy");
+  }, FINISHING_UP_DELAY_MS);
+}
+
 function handleAgentMessage(message) {
   const role = normalizeRole(message);
   if (role === "user") return;
@@ -709,9 +739,19 @@ function handleInterrupt(interrupt) {
 function handleEvent(event) {
   addEvent(event?.type || "event", event);
   // The connecting placeholder yields to the real output as soon as the agent starts producing it.
-  if (["delta", "message", "interrupt"].includes(event?.type)) clearProgress();
-  if (event?.type === "delta") appendDelta(event.content);
-  if (event?.type === "message") handleAgentMessage(event.message);
+  if (["delta", "message", "interrupt"].includes(event?.type)) {
+    cancelFinishingUp();
+    clearProgress();
+  }
+  if (event?.type === "delta") {
+    appendDelta(event.content);
+    scheduleFinishingUp();
+  }
+  if (event?.type === "message") {
+    handleAgentMessage(event.message);
+    // The run can still take a moment to close after the answer (Genie results, checkpointing).
+    if (isFinalAnswer(event.message)) scheduleFinishingUp();
+  }
   if (event?.type === "interrupt") handleInterrupt(event);
   if (event?.type === "run.failed") return;
   if (event?.error) throw new Error(errorMessage(event.error) || "Agent error");
@@ -1244,7 +1284,7 @@ function toolRow(badge, name, detail) {
   return row;
 }
 
-// Render /api/demo/tools into the Tools pane and the sidebar status. Managed (agent.toml) tools
+// Render /api/demo/tools into the Tools pane and the sidebar status. MCP servers from agent/mcps.py
 // turn the status green; the sample Python tools do not count.
 function renderTools(payload) {
   const connected = payload?.connected || [];
@@ -1255,19 +1295,19 @@ function renderTools(payload) {
     "tools",
     connected.length ? true : "degraded",
     connected.length
-      ? `${connected.length} managed tool${connected.length === 1 ? "" : "s"} bound in agent.toml.`
-      : "No managed tools are bound in agent.toml.",
+      ? `${connected.length} MCP server${connected.length === 1 ? "" : "s"} configured in agent/mcps.py.`
+      : "No MCP servers are configured in agent/mcps.py.",
   );
 
   elements.toolsBody.replaceChildren();
   for (const error of errors) elements.toolsBody.append(el("div", "state-error", error.message));
 
-  toolsSection("Connected");
-  if (!connected.length) elements.toolsBody.append(el("div", "tools-empty", "No managed tools connected yet."));
+  toolsSection("MCP servers");
+  if (!connected.length) elements.toolsBody.append(el("div", "tools-empty", "No MCP servers configured in agent/mcps.py."));
   for (const tool of connected) elements.toolsBody.append(toolRow(tool.label, tool.id, tool.source));
 
   toolsSection("Defined in code");
-  if (!local.length) elements.toolsBody.append(el("div", "tools-empty", "No Python tools found in agent/tools."));
+  if (!local.length) elements.toolsBody.append(el("div", "tools-empty", "No Python tools in CODE_TOOLS (agent/agent.py)."));
   for (const tool of local) elements.toolsBody.append(toolRow(null, tool.name, tool.description));
 
 }
@@ -1391,7 +1431,7 @@ async function loadConfig() {
     elements.memoryActor.value = currentMemoryActor();
     void loadMemory();
   }
-  // Tools re-read agent.toml on every fetch, so the status dot stays current after `agentbricks tools add`.
+  // Reload the Tools pane (MCP servers from agent/mcps.py plus the Python tools in agent/tools).
   void loadTools();
   return config;
 }
@@ -1640,17 +1680,6 @@ elements.promptInput.addEventListener("keydown", (event) => {
     event.preventDefault();
     elements.composer.requestSubmit();
   }
-});
-
-elements.modeButtons.forEach((button) => {
-  button.addEventListener("click", () => {
-    state.mode = button.dataset.mode;
-    elements.modeButtons.forEach((item) => {
-      const active = item === button;
-      item.classList.toggle("active", active);
-      item.setAttribute("aria-pressed", String(active));
-    });
-  });
 });
 
 elements.modelSelect.addEventListener("change", () => {

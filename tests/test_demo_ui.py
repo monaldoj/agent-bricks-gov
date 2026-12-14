@@ -602,25 +602,26 @@ def test_open_session_rejects_another_actor(monkeypatch):
     assert response.json()["detail"] == "Session belongs to another actor."
 
 
-def test_demo_tools_route_lists_bindings_local_tools_and_add_commands(monkeypatch, tmp_path):
-    (tmp_path / "agent.toml").write_text(
-        'schema_version = 1\n\n[agent]\nname = "demo"\nframework = "langgraph"\n\n'
-        '[[tools]]\nid = "web_search"\nauth = "user"\n'
-        'source = { kind = "mcp", service = "system.ai.web_search" }\n'
+def test_demo_tools_route_lists_mcp_servers_local_tools_and_add_commands(monkeypatch):
+    from agent import mcps
+
+    monkeypatch.setattr(
+        mcps,
+        "MCP_SERVERS",
+        [
+            {"type": "genie-agent", "name": "support", "id": "space123"},
+            {"type": "web-search", "name": "web"},
+        ],
     )
-    monkeypatch.setenv("AGENTBRICKS_PROJECT_ROOT", str(tmp_path))
     payload = _client(monkeypatch).get("/api/demo/tools").json()
 
     assert payload["connected"] == [
-        {
-            "id": "web_search",
-            "kind": "mcp",
-            "label": "MCP service",
-            "source": "system.ai.web_search",
-            "auth": "user",
-        }
+        {"id": "support", "kind": "genie-agent", "label": "Genie Agent", "source": "space123", "auth": "user"},
+        {"id": "web", "kind": "web-search", "label": "Web search", "source": "system.ai.web_search", "auth": "user"},
     ]
-    assert {"get_current_time", "send_message"} <= {tool["name"] for tool in payload["local"]}
+    from agent.agent import CODE_TOOLS
+
+    assert [tool["name"] for tool in payload["local"]] == [tool.name for tool in CODE_TOOLS]
     assert [entry["command"] for entry in payload["add_commands"]] == [
         "agentbricks tools add mcp system.ai.web_search",
         "agentbricks tools add uc-function catalog.schema.function",

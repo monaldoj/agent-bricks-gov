@@ -38,6 +38,15 @@ logger = logging.getLogger(__name__)
 
 # (space_id, conversation_id, message_id, attachment_id) -> the statement response for a query attachment.
 RowFetcher = Callable[[str, str, str, str], dict[str, Any]]
+# (space_id, conversation_id, message_id) -> the full Genie message (``GenieMessage.as_dict()``).
+MessageFetcher = Callable[[str, str, str], dict[str, Any]]
+
+# Managed Genie Agent MCP (/api/2.0/mcp/genie/<space_id>) tool names: the space ID is the suffix.
+# Verified against a live server: outputs are ``{"content": {"queryAttachments": [...], "textAttachments":
+# [...]}, "conversationId", "messageId", "status"}``, without attachment IDs or viz attachments, so the
+# full message is read with the Genie API to find the visualization.
+_MANAGED_ASK_PREFIX = "query_space_"
+_MANAGED_POLL_PREFIX = "poll_response_"
 
 # Suffixes of the native tool names (verified) and of the managed-MCP names (unverified).
 _ASK_SUFFIXES = ("_ask",)
@@ -277,6 +286,113 @@ def _turn_outputs(messages: Sequence[BaseMessage]) -> list[tuple[str | None, dic
     return outputs
 
 
+def _managed_space(name: str | None) -> tuple[str, str] | None:
+    """``("ask" | "poll", space_id)`` for a managed Genie Agent MCP tool name, else None."""
+    for prefix, kind in ((_MANAGED_ASK_PREFIX, "ask"), (_MANAGED_POLL_PREFIX, "poll")):
+        if name and name.startswith(prefix) and len(name) > len(prefix):
+            return kind, name[len(prefix) :]
+    return None
+
+
+def _plain_rows(statement: Any) -> Any:
+    """``statement`` with protobuf-JSON rows (``{"values": [{"string_value": ...}]}``, as the managed MCP
+    returns them) rewritten to the plain ``[[...]]`` arrays the Statement Execution API and the UI use."""
+    if not isinstance(statement, dict):
+        return statement
+    result = statement.get("result")
+    rows = result.get("data_array") if isinstance(result, dict) else None
+    if not isinstance(rows, list) or not any(isinstance(r, dict) for r in rows):
+        return statement
+
+    def scalar(cell: Any) -> Any:
+        if not isinstance(cell, dict):
+            return cell
+        return next((v for k, v in cell.items() if k != "null_value"), None)
+
+    plain = [
+        [scalar(cell) for cell in row.get("values") or []] if isinstance(row, dict) else row
+        for row in rows
+    ]
+    return {**statement, "result": {**result, "data_array": plain}}
+
+
+def _managed_outputs(
+    outputs: Sequence[tuple[str | None, dict[str, Any]]], fetch_message: MessageFetcher | None
+) -> list[tuple[str | None, dict[str, Any]]]:
+    """Native-shaped ``(tool_name, output)`` pairs for the managed Genie Agent MCP calls in ``outputs``.
+
+    Each completed message is read once with ``fetch_message`` for its attachments (with IDs, including
+    viz). Rows the MCP returned inline are passed on as query results so they are not fetched again.
+    Without a fetcher, or if the read fails, the inline queries are still shown, without the PNG.
+    """
+    converted: list[tuple[str | None, dict[str, Any]]] = []
+    seen: set[tuple[str, str, str]] = set()
+    for name, output in outputs:
+        managed = _managed_space(name)
+        if managed is None:
+            continue
+        kind, space_id = managed
+        conversation_id, message_id = output.get("conversationId"), output.get("messageId")
+        if not (conversation_id and message_id) or output.get("status") != "COMPLETED":
+            continue
+        key = (space_id, conversation_id, message_id)
+        if key in seen:
+            continue
+        seen.add(key)
+        content = output.get("content") if isinstance(output.get("content"), dict) else {}
+        inline = [q for q in content.get("queryAttachments") or [] if isinstance(q, dict)]
+
+        attachments: list[dict[str, Any]] | None = None
+        if fetch_message is not None:
+            try:
+                attachments = fetch_message(space_id, conversation_id, message_id).get("attachments") or []
+            except Exception:  # noqa: BLE001 - the reply still renders from the inline queries
+                logger.warning("Could not read Genie message %s", message_id, exc_info=True)
+        if attachments is None:
+            # No attachment IDs to work with: number the inline queries so their rows still attach.
+            attachments = [
+                {"attachment_id": f"mcp-{message_id}-{i}", "query": {"query": q.get("query"),
+                 "description": q.get("description")}}
+                for i, q in enumerate(inline)
+            ]
+            rows = {a["attachment_id"]: q.get("statement_response") for a, q in zip(attachments, inline)}
+        else:
+            by_statement = {
+                (q.get("statement_response") or {}).get("statement_id"): q.get("statement_response")
+                for q in inline
+            }
+            rows = {
+                a.get("attachment_id"): by_statement.get(a["query"].get("statement_id"))
+                for a in attachments
+                if isinstance(a, dict) and isinstance(a.get("query"), dict)
+            }
+        texts = [t for t in content.get("textAttachments") or [] if isinstance(t, str)]
+        if texts and not any(isinstance(a, dict) and a.get("text") for a in attachments):
+            attachments = [*attachments, {"text": {"content": "\n\n".join(texts)}}]
+
+        converted.append(
+            (
+                f"{space_id}_{kind}",
+                {
+                    "space_id": space_id,
+                    "conversation_id": conversation_id,
+                    "message_id": message_id,
+                    "status": output.get("status"),
+                    "attachments": attachments,
+                },
+            )
+        )
+        converted.extend(
+            (
+                "genie_mcp_query_result",
+                {"attachment_id": attachment_id, "statement_response": _plain_rows(statement)},
+            )
+            for attachment_id, statement in rows.items()
+            if attachment_id and isinstance(statement, dict)
+        )
+    return converted
+
+
 def _missing_query_results(
     outputs: Sequence[tuple[str | None, dict[str, Any]]], fetch: RowFetcher
 ) -> list[tuple[str | None, dict[str, Any]]]:
@@ -293,7 +409,7 @@ def _missing_query_results(
     }
     fetched: list[tuple[str | None, dict[str, Any]]] = []
     for name, output in outputs:
-        if classify_tool(name) != "ask":
+        if classify_tool(name) not in ("ask", "poll"):
             continue
         for attachment in output.get("attachments") or []:
             if not isinstance(attachment, dict) or not isinstance(attachment.get("query"), dict):
@@ -352,21 +468,32 @@ class GenieVizMiddleware(AgentMiddleware):
     Results come from two sources in the same block: Genie tool outputs, and ``plot_chart`` calls made
     by the agent for data it chose to chart. The block is added as its own assistant message after the
     model's explanation. The explanation is not modified, and no state is held between turns.
-    ``fetch_rows`` reads query rows the model did not read, through the same Genie identity as the
-    turn's tools.
+    ``fetch_rows`` reads query rows the model did not read, and ``fetch_message`` reads the full message
+    behind a managed Genie Agent MCP answer (for its viz attachment), both through the same Genie identity
+    as the turn's tools.
     """
 
-    def __init__(self, fetch_rows: RowFetcher | None = None) -> None:
+    def __init__(
+        self, fetch_rows: RowFetcher | None = None, fetch_message: MessageFetcher | None = None
+    ) -> None:
         super().__init__()
         self._fetch_rows = fetch_rows
+        self._fetch_message = fetch_message
 
     def after_agent(self, state: Any, runtime: Any = None) -> dict[str, Any] | None:
         messages = state["messages"]
         outputs = _turn_outputs(messages)
+        outputs = outputs + _managed_outputs(outputs, self._fetch_message)
         if self._fetch_rows is not None:
             outputs = outputs + _missing_query_results(outputs, self._fetch_rows)
         payload = build_payload(outputs)
-        results = (payload["results"] if payload else []) + chart_results(messages)
+        genie_results = payload["results"] if payload else []
+        # A Genie visualization already gives the user the PNG and the interactive chart, so a plot_chart
+        # call in the same turn would only repeat it as a second, interactive-only card.
+        if any(result.get("viz") for result in genie_results):
+            results = genie_results
+        else:
+            results = genie_results + chart_results(messages)
         if not results:
             return None
         block = render_fence({"schema_version": SCHEMA_VERSION, "results": results})

@@ -119,6 +119,32 @@ def test_chart_and_genie_results_share_one_block():
     assert [r["queries"][0]["title"] for r in results] == ["Revenue", "Sales by region"]
 
 
+def test_plot_chart_is_dropped_when_genie_already_made_the_visualization():
+    genie_ask = {
+        "space_id": "sp1",
+        "conversation_id": "c1",
+        "message_id": "m1",
+        "status": "COMPLETED",
+        "attachments": [
+            {"attachment_id": "q1", "query": {"title": "Revenue", "query": "select 1"}},
+            {"attachment_id": "v1", "viz": {"query_attachment_id": "q1"}},
+        ],
+    }
+    messages = [
+        HumanMessage(content="chart revenue by region"),
+        AIMessage(content="", tool_calls=[{"id": "t1", "name": "sp_ask", "args": {}}]),
+        ToolMessage(content=json.dumps(genie_ask), name="sp_ask", tool_call_id="t1"),
+        *_plot_turn(SALES, call_id="p1")[1:3],
+        AIMessage(content="Done."),
+    ]
+
+    block = GenieVizMiddleware().after_agent({"messages": messages})["messages"][0].content
+
+    results = _payload(block)["results"]
+    assert len(results) == 1
+    assert results[0]["viz"][0]["attachment_id"] == "v1"
+
+
 def test_earlier_turn_charts_are_not_repeated():
     old = _plot_turn(SALES, call_id="old")
     messages = old + [HumanMessage(content="thanks"), AIMessage(content="You're welcome.")]

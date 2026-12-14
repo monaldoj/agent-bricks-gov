@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import time
 from collections.abc import AsyncGenerator, Callable
 from functools import lru_cache
 from typing import Any
@@ -36,10 +37,15 @@ from databricks_agentkit.langgraph.session_store import (
 from databricks_agentkit.runtime.auth import AuthError
 
 from agent.genie_tools import visualizing_genie_tools
-from agent.genie_viz import GenieVizMiddleware, RowFetcher
+from agent.genie_viz import GenieVizMiddleware, MessageFetcher, RowFetcher
 from agent.tools.plot_chart import plot_chart
 
 logger = logging.getLogger(__name__)
+
+
+# The Python tools (from agent/tools) the agent is built with. The UI's Tools pane lists this same
+# list under "Defined in code", so add a tool here to give it to the agent and show it in the pane.
+CODE_TOOLS = [plot_chart]
 
 
 # Tools that require human approval before they run. Map a tool name to True to allow every decision
@@ -112,9 +118,20 @@ class _RoutedChatDatabricks(ChatDatabricks):
             yield chunk
 
     async def _astream(self, messages, stop=None, run_manager=None, **kwargs):
+        # TEMPORARY [timing]: separates "model sent its last token" from "model stream closed".
+        start = last = time.perf_counter()
+        chunks = 0
         async for chunk in super()._astream(messages, stop, run_manager, **kwargs):
             _restore_content_blocks(chunk.message)
+            chunks += 1
+            last = time.perf_counter()
             yield chunk
+        end = time.perf_counter()
+        print(
+            f"[timing] model.stream chunks={chunks} stream_ms={(last - start) * 1000:.0f} "
+            f"close_after_last_chunk_ms={(end - last) * 1000:.0f} pid={os.getpid()}",
+            flush=True,
+        )
 
 
 @lru_cache(maxsize=1)
@@ -187,6 +204,15 @@ def _genie_row_fetcher(workspace: WorkspaceClient) -> RowFetcher:
     return fetch
 
 
+def _genie_message_fetcher(workspace: WorkspaceClient) -> MessageFetcher:
+    """Reads one full Genie message (attachments with IDs, including viz) with the turn's workspace client."""
+
+    def fetch(space_id: str, conversation_id: str, message_id: str) -> dict[str, Any]:
+        return workspace.genie.get_message(space_id, conversation_id, message_id).as_dict()
+
+    return fetch
+
+
 def _system_prompt(documents: str) -> str:
     """The base prompt, plus this session's uploaded document text when there is any."""
     return f"{SYSTEM_PROMPT}\n\n{documents}" if documents else SYSTEM_PROMPT
@@ -222,7 +248,7 @@ async def create_agent_graph(
     tools = [
         *memory_tools(actor),
         *visualizing_genie_tools(workspace_client_for=workspace_client_for),
-        plot_chart,
+        *CODE_TOOLS,
         *await discover_with_retries(
             "configured MCP servers",
             lambda: mcp_tools(workspace_client_for=workspace_client_for),
@@ -240,7 +266,12 @@ async def create_agent_graph(
         model=_chat_model(model or MODEL, user_ws),
         tools=tools,
         system_prompt=_system_prompt(documents),
-        middleware=[GenieVizMiddleware(fetch_rows=_genie_row_fetcher(user_ws))],
+        middleware=[
+            GenieVizMiddleware(
+                fetch_rows=_genie_row_fetcher(user_ws),
+                fetch_message=_genie_message_fetcher(user_ws),
+            )
+        ],
         checkpointer=checkpointer(),
     )
 
@@ -350,7 +381,9 @@ async def run_agent(
     await _validate_approval_resume(graph, config, agent_input)
 
     last_update: Any = None
+    trace_start = time.perf_counter()
     with start_trace(name="invoke", inputs=agent_input, session_id=session_id) as span:
+        print(f"[timing] trace.start ms={(time.perf_counter() - trace_start) * 1000:.0f}", flush=True)
         async for event in graph.astream(
             input=agent_input,
             config=config,
@@ -362,6 +395,8 @@ async def run_agent(
             yield event
         if span is not None and last_update is not None:
             span.set_outputs(last_update)
+        trace_close = time.perf_counter()
+    print(f"[timing] trace.close ms={(time.perf_counter() - trace_close) * 1000:.0f}", flush=True)
 
 
 

@@ -79,3 +79,80 @@ def test_without_a_fetcher_the_middleware_keeps_its_previous_behaviour():
 
 def test_parse_tool_output_accepts_json_text():
     assert parse_tool_output('{"a": 1}') == {"a": 1}
+
+
+# Shapes verified against a live managed Genie Agent MCP server (/api/2.0/mcp/genie/<space_id>).
+SPACE = "01f17634f62c1b3abc504f911f82c691"
+MANAGED_ASK = {
+    "content": {
+        "queryAttachments": [
+            {
+                "query": "SELECT issue_category, COUNT(*) AS n FROM t GROUP BY 1",
+                "description": "Interactions by issue category.",
+                "statement_response": {
+                    "statement_id": "s1",
+                    **STATEMENT,
+                    "result": {"data_array": [{"values": [{"string_value": "EMEA"}]}]},
+                },
+            }
+        ],
+        "textAttachments": ["Billing leads."],
+    },
+    "conversationId": "c1",
+    "messageId": "m1",
+    "status": "COMPLETED",
+}
+FULL_MESSAGE = {
+    "attachments": [
+        {"attachment_id": "q1", "query": {"query": "SELECT ...", "statement_id": "s1"}},
+        {"attachment_id": "v1", "viz": {"query_attachment_id": "q1"}},
+    ]
+}
+
+
+def _managed_messages():
+    name = f"query_space_{SPACE}"
+    return [
+        HumanMessage(content="bar chart of interactions by issue category"),
+        AIMessage(content="", tool_calls=[{"id": "t1", "name": name, "args": {}}]),
+        ToolMessage(content=[{"type": "text", "text": json.dumps(MANAGED_ASK)}], name=name, tool_call_id="t1"),
+        AIMessage(content="Billing leads."),
+    ]
+
+
+def _payload(block):
+    return json.loads(block.split("\n", 1)[1].rsplit("\n", 1)[0])
+
+
+def test_managed_genie_mcp_answer_gets_its_visualization_and_inline_rows():
+    message_calls, row_calls = [], []
+
+    def fetch_message(*ids):
+        message_calls.append(ids)
+        return FULL_MESSAGE
+
+    def fetch_rows(*ids):
+        row_calls.append(ids)
+        return STATEMENT
+
+    block = _block(
+        GenieVizMiddleware(fetch_rows=fetch_rows, fetch_message=fetch_message), _managed_messages()
+    )
+
+    assert message_calls == [(SPACE, "c1", "m1")]
+    assert row_calls == []  # the MCP returned the rows inline
+    result = _payload(block)["results"][0]
+    assert (result["space_id"], result["conversation_id"], result["message_id"]) == (SPACE, "c1", "m1")
+    assert result["viz"] == [{"attachment_id": "v1", "title": None, "query_attachment_id": "q1"}]
+    assert result["queries"][0]["statement_response"]["result"]["data_array"] == [["EMEA"]]
+    assert result["text"] == "Billing leads."
+
+
+def test_managed_genie_mcp_answer_without_message_read_still_shows_rows():
+    def fetch_message(*_):
+        raise PermissionError("denied")
+
+    result = _payload(_block(GenieVizMiddleware(fetch_message=fetch_message), _managed_messages()))["results"][0]
+
+    assert result["viz"] == []
+    assert result["queries"][0]["statement_response"]["result"]["data_array"] == [["EMEA"]]

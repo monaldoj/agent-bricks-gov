@@ -29,6 +29,9 @@ Structured results
 Charts
 - When the user asks for a chart, graph, plot or visualization, call plot_chart with the data you have.
   It works with or without Genie. Pass only values you have actually read; never invent numbers.
+- If a Genie answer already includes a visualization (a viz attachment), do not call plot_chart for it:
+  Genie's chart is shown below your reply with its own interactive view. Use plot_chart only when Genie
+  returned data without a chart, or for data that did not come from Genie.
 - The chart appears below your reply in the same interactive view as Genie charts. Describe what it shows
   in a short explanation. Do not write JSON or repeat the rows.
 """

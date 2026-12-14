@@ -33,8 +33,8 @@ logger = logging.getLogger(__name__)
 MCP_SERVERS: list[dict[str, str]] = [
     {"type": "ai-search", "name": "ai-search", "id": "justinm.agents_lab.product_docs_vs"},
     {"type": "genie-agent", "name": "genie-agent", "id": "01f17634f62c1b3abc504f911f82c691"},
-    {"type": "genie-one", "name": "genie-one", "id": "system.ai.genie_one_mcp"},
-    # {"type": "web-search", "name": "web-search", "id": "system.ai.web_search"},
+    # {"type": "genie-one", "name": "genie-one", "id": "system.ai.genie_one_mcp"},
+    # {"type": "web-search", "name": "web-search", "id": "system.ai.web_search"},I'm 
 ]
 # ---------------------------------------------------------------------------------------------------
 
@@ -53,6 +53,12 @@ _MCP_TYPES: dict[str, tuple[str | None, Callable[[str], str]]] = {
     "genie-one": ("system.ai.genie_one_mcp", lambda svc: f"/ai-gateway/mcp-services/{svc}"),
     "web-search": ("system.ai.web_search", lambda svc: f"/ai-gateway/mcp-services/{svc}"),
 }
+
+
+def resource_id(spec: dict[str, Any]) -> str:
+    """The resource ``spec`` points at: its ``id``, or the type's default when ``id`` is omitted."""
+    default_id = _MCP_TYPES.get(spec.get("type"), (None, None))[0]
+    return spec.get("id") or default_id or ""
 
 
 def _server_url(host: str, spec: dict[str, Any]) -> str:

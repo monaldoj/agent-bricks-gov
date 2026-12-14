@@ -134,3 +134,23 @@
 2026-12-14 16:52:01,533 - mlflow.claude_code.tracing - CLAUDE_TRACING - Creating MLflow trace for session: 5f5b0e24-3a59-4ca4-b63d-62e9bfed051c
 2026-12-14 16:52:02,299 - mlflow.claude_code.tracing - WARNING - Failed to update trace metadata and previews: 'NoneType' object has no attribute 'info'
 2026-12-14 16:52:02,300 - mlflow.claude_code.tracing - CLAUDE_TRACING - Created MLflow trace: MLFLOW_NO_OP_SPAN_TRACE_ID
+2026-12-14 16:59:37,970 - mlflow.claude_code.tracing - WARNING - Failed to set experiment: 401: Credential was not sent or was of an unsupported type for this API. [ReqId: e269420e-51d3-4191-9968-f188d7b94b41]
+2026-12-14 16:59:37,972 - mlflow.claude_code.tracing - CLAUDE_TRACING - Stop hook: session=5f5b0e24-3a59-4ca4-b63d-62e9bfed051c, transcript=/Users/justin.monaldo/.claude/projects/-Users-justin-monaldo-Documents-experimentation-agent-bricks-gov/5f5b0e24-3a59-4ca4-b63d-62e9bfed051c.jsonl
+2026-12-14 16:59:37,987 - mlflow.claude_code.tracing - CLAUDE_TRACING - Creating MLflow trace for session: 5f5b0e24-3a59-4ca4-b63d-62e9bfed051c
+2026-12-14 16:59:38,745 - mlflow.claude_code.tracing - WARNING - Failed to update trace metadata and previews: 'NoneType' object has no attribute 'info'
+2026-12-14 16:59:38,746 - mlflow.claude_code.tracing - CLAUDE_TRACING - Created MLflow trace: MLFLOW_NO_OP_SPAN_TRACE_ID
+2026-12-14 17:25:14,590 - mlflow.claude_code.tracing - WARNING - Failed to set experiment: 401: Credential was not sent or was of an unsupported type for this API. [ReqId: 1d2ac1f1-1ee1-4418-89ef-3e3f1f316df7]
+2026-12-14 17:25:14,591 - mlflow.claude_code.tracing - CLAUDE_TRACING - Stop hook: session=5f5b0e24-3a59-4ca4-b63d-62e9bfed051c, transcript=/Users/justin.monaldo/.claude/projects/-Users-justin-monaldo-Documents-experimentation-agent-bricks-gov/5f5b0e24-3a59-4ca4-b63d-62e9bfed051c.jsonl
+2026-12-14 17:25:14,601 - mlflow.claude_code.tracing - CLAUDE_TRACING - Creating MLflow trace for session: 5f5b0e24-3a59-4ca4-b63d-62e9bfed051c
+2026-12-14 17:25:15,270 - mlflow.claude_code.tracing - WARNING - Failed to update trace metadata and previews: 'NoneType' object has no attribute 'info'
+2026-12-14 17:25:15,270 - mlflow.claude_code.tracing - CLAUDE_TRACING - Created MLflow trace: MLFLOW_NO_OP_SPAN_TRACE_ID
+2026-12-14 17:26:43,344 - mlflow.claude_code.tracing - WARNING - Failed to set experiment: 401: Credential was not sent or was of an unsupported type for this API. [ReqId: b801c8f2-01b7-4a7b-8040-30019df0488b]
+2026-12-14 17:26:43,345 - mlflow.claude_code.tracing - CLAUDE_TRACING - Stop hook: session=5f5b0e24-3a59-4ca4-b63d-62e9bfed051c, transcript=/Users/justin.monaldo/.claude/projects/-Users-justin-monaldo-Documents-experimentation-agent-bricks-gov/5f5b0e24-3a59-4ca4-b63d-62e9bfed051c.jsonl
+2026-12-14 17:26:43,354 - mlflow.claude_code.tracing - CLAUDE_TRACING - Creating MLflow trace for session: 5f5b0e24-3a59-4ca4-b63d-62e9bfed051c
+2026-12-14 17:26:44,130 - mlflow.claude_code.tracing - WARNING - Failed to update trace metadata and previews: 'NoneType' object has no attribute 'info'
+2026-12-14 17:26:44,130 - mlflow.claude_code.tracing - CLAUDE_TRACING - Created MLflow trace: MLFLOW_NO_OP_SPAN_TRACE_ID
+2026-12-14 17:29:09,615 - mlflow.claude_code.tracing - WARNING - Failed to set experiment: 401: Credential was not sent or was of an unsupported type for this API. [ReqId: 373bccbf-b879-4f18-af80-7410ba4f16c9]
+2026-12-14 17:29:09,616 - mlflow.claude_code.tracing - CLAUDE_TRACING - Stop hook: session=5f5b0e24-3a59-4ca4-b63d-62e9bfed051c, transcript=/Users/justin.monaldo/.claude/projects/-Users-justin-monaldo-Documents-experimentation-agent-bricks-gov/5f5b0e24-3a59-4ca4-b63d-62e9bfed051c.jsonl
+2026-12-14 17:29:09,631 - mlflow.claude_code.tracing - CLAUDE_TRACING - Creating MLflow trace for session: 5f5b0e24-3a59-4ca4-b63d-62e9bfed051c
+2026-12-14 17:29:10,292 - mlflow.claude_code.tracing - WARNING - Failed to update trace metadata and previews: 'NoneType' object has no attribute 'info'
+2026-12-14 17:29:10,292 - mlflow.claude_code.tracing - CLAUDE_TRACING - Created MLflow trace: MLFLOW_NO_OP_SPAN_TRACE_ID

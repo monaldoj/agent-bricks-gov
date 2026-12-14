@@ -265,6 +265,12 @@ function setBusy(busy, label = "Working") {
   });
   if (busy) setStatus(label, "busy");
   else if (!elements.runStatus.classList.contains("error")) setStatus("Ready");
+  // Disabling the prompt during a run drops its focus. Hand it back so the next message can be typed
+  // right away, but only if focus wasn't moved somewhere else (e.g. the session search) meanwhile.
+  if (!busy) {
+    const active = document.activeElement;
+    if (!active || active === document.body) elements.promptInput.focus();
+  }
 }
 
 // ---- Capability status (sidebar footer) -----------------------------------------
@@ -657,8 +663,26 @@ function showProgress(text) {
 }
 
 function clearProgress() {
+  window.clearTimeout(thinkingTimer);
   progressLine?.remove();
   progressLine = null;
+}
+
+// Most of the wait before the first token is the model reasoning silently (its thinking isn't
+// streamed), not connecting. Once the run has started, or after a short wait, say so instead.
+const THINKING_DELAY_MS = 1000;
+let thinkingTimer = null;
+
+function showThinking() {
+  window.clearTimeout(thinkingTimer);
+  if (progressLine?.querySelector(".progress-text").textContent === "Connecting to agent…") {
+    showProgress("Thinking…");
+  }
+}
+
+function scheduleThinking() {
+  window.clearTimeout(thinkingTimer);
+  thinkingTimer = window.setTimeout(showThinking, THINKING_DELAY_MS);
 }
 
 // After the last text delta the server can still be busy for a while (final model message, Genie
@@ -743,6 +767,7 @@ function handleEvent(event) {
     cancelFinishingUp();
     clearProgress();
   }
+  if (event?.type === "run.started") showThinking();
   if (event?.type === "delta") {
     appendDelta(event.content);
     scheduleFinishingUp();
@@ -1445,7 +1470,10 @@ async function sendText(text, mode = state.mode) {
   setBusy(true, mode === "background" ? "Starting background run" : mode === "streaming" ? "Streaming" : "Running");
   // The agent can take a while to produce its first output (graph setup, tool discovery, first model call).
   // Say so in the transcript until the first delta, message or interrupt arrives.
-  if (mode !== "background") showProgress("Connecting to agent…");
+  if (mode !== "background") {
+    showProgress("Connecting to agent…");
+    scheduleThinking();
+  }
   try {
     // The chat enters the history with its first question, not when the page or chat is opened.
     if (state.config?.session.managed) await ensureManagedSession();

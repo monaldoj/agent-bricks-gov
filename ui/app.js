@@ -1715,13 +1715,6 @@ elements.modelSelect.addEventListener("change", () => {
   addEvent("model.selected", { model: state.model });
 });
 
-document.querySelectorAll("[data-prompt]").forEach((button) => {
-  button.addEventListener("click", () => {
-    elements.promptInput.value = button.dataset.prompt;
-    elements.promptInput.dispatchEvent(new Event("input"));
-    elements.promptInput.focus();
-  });
-});
 
 elements.copySession.addEventListener("click", async () => {
   await navigator.clipboard.writeText(ensureSessionId());

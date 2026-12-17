@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from pathlib import PurePath
 from typing import TYPE_CHECKING, Any
 
+from databricks.sdk.service.aifunctions import AiParseDocumentOptions
 from pypdf import PdfReader, PdfWriter
 
 if TYPE_CHECKING:
@@ -118,13 +119,24 @@ def document_text(document: Any) -> str:
     return _BLANK_LINES.sub("\n\n", text).strip()
 
 
-PARSE_ENDPOINT = "ai-parse-document-fmapi"
+# Where uploads are parsed. Set to MANAGED_PARSE_SERVICE to use the managed ``ai_parse_document`` AI
+# Functions service; any other value is the name of a model serving endpoint in this workspace.
+MANAGED_PARSE_SERVICE = "ai_parse_document"
+PARSE_ENDPOINT = "ai-parse-document-fmapi" # <---- Change this to the name of the model serving endpoint you want to use
 
 
-# The endpoint parses at most this many pages per request, so longer PDFs are split into chunks.
-PAGES_PER_CHUNK = 4
+# Most pages each backend parses per request; longer PDFs are split into chunks of this size.
+MANAGED_PAGES_PER_CHUNK = 100
+ENDPOINT_PAGES_PER_CHUNK = 4
 # Chunk requests in flight at once for one upload.
 MAX_PARALLEL_CHUNKS = 8
+
+
+def pages_per_chunk() -> int:
+    """The chunk size for the backend ``PARSE_ENDPOINT`` selects."""
+    if PARSE_ENDPOINT == MANAGED_PARSE_SERVICE:
+        return MANAGED_PAGES_PER_CHUNK
+    return ENDPOINT_PAGES_PER_CHUNK
 
 
 @dataclass(frozen=True)
@@ -137,7 +149,38 @@ class _ChunkResult:
 def _parse_chunk(
     workspace: WorkspaceClient, file_name: str, mime: str, data: bytes
 ) -> _ChunkResult:
-    """One request to the parse endpoint."""
+    """One parse request, to the managed service or to the serving endpoint per ``PARSE_ENDPOINT``."""
+    if PARSE_ENDPOINT == MANAGED_PARSE_SERVICE:
+        document, failures = _parse_with_managed_service(workspace, mime, data)
+    else:
+        document, failures = _parse_with_serving_endpoint(workspace, file_name, mime, data)
+    pages = document.get("pages") or []
+    return _ChunkResult(
+        text=document_text(document),
+        pages=len(pages) if isinstance(pages, list) else 0,
+        error=(failures[0].get("error_message") if failures else None),
+    )
+
+
+def _parse_with_managed_service(
+    workspace: WorkspaceClient, mime: str, data: bytes
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """The managed ``ai_parse_document`` AI Functions service; the file goes as a base64 data URL."""
+    content = f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
+    response = workspace.ai_functions.ai_parse_document(
+        content, options=AiParseDocumentOptions(version="2.0")
+    )
+    document = response.document if isinstance(response.document, dict) else {}
+    failures = [
+        {"error_message": failure.error_message} for failure in (response.error_status or [])
+    ]
+    return document, failures
+
+
+def _parse_with_serving_endpoint(
+    workspace: WorkspaceClient, file_name: str, mime: str, data: bytes
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """A model serving endpoint named ``PARSE_ENDPOINT`` that wraps ``ai_parse_document``."""
     body = {
         "dataframe_records": [
             {
@@ -154,17 +197,10 @@ def _parse_chunk(
     # The endpoint wraps the ai_parse_document v2.0 result as a JSON string in predictions[0].response.
     predictions = reply.get("predictions") or []
     result = json.loads(predictions[0]["response"]) if predictions else {}
-    document = result.get("document") or {}
-    failures = result.get("error_status") or []
-    pages = document.get("pages") or []
-    return _ChunkResult(
-        text=document_text(document),
-        pages=len(pages) if isinstance(pages, list) else 0,
-        error=(failures[0].get("error_message") if failures else None),
-    )
+    return result.get("document") or {}, result.get("error_status") or []
 
 
-def split_pdf(data: bytes, pages_per_chunk: int = PAGES_PER_CHUNK) -> list[bytes]:
+def split_pdf(data: bytes, pages_per_chunk: int) -> list[bytes]:
     """Split a PDF into chunks of at most ``pages_per_chunk`` pages, in page order.
 
     Returns ``[data]`` unchanged when the PDF is short enough or cannot be read locally (for example
@@ -192,11 +228,13 @@ def split_pdf(data: bytes, pages_per_chunk: int = PAGES_PER_CHUNK) -> list[bytes
 
 
 def parse_document(workspace: WorkspaceClient, name: str, data: bytes) -> ParsedDocument:
-    """Parse one upload with the ``ai-parse-document-fmapi`` model serving endpoint and return its plain text.
+    """Parse one upload with ``ai_parse_document`` and return its plain text.
 
-    The endpoint lives in the same workspace as the agent deployment (``workspace`` points there). The
-    file goes inline as base64, so no Unity Catalog volume is needed. PDFs longer than
-    ``PAGES_PER_CHUNK`` pages are split and the chunks parsed in parallel, then joined in page order.
+    ``PARSE_ENDPOINT`` picks the backend: ``"ai_parse_document"`` calls the managed AI Functions
+    service, any other value names a model serving endpoint. Either way it is in the same workspace as
+    the agent deployment (``workspace`` points there), and the file goes inline as base64, so no Unity
+    Catalog volume is needed. PDFs longer than
+    ``pages_per_chunk()`` pages (100 for the managed service, 4 for a serving endpoint) are split and the chunks parsed in parallel, then joined in page order.
     This call blocks; run it in a worker thread from async code.
     """
     file_name = PurePath(name).name
@@ -206,7 +244,7 @@ def parse_document(workspace: WorkspaceClient, name: str, data: bytes) -> Parsed
     if len(data) > MAX_UPLOAD_BYTES:
         raise DocumentError("Files must be 100 MB or smaller.", status_code=413)
 
-    chunks = split_pdf(data) if mime == "application/pdf" else [data]
+    chunks = split_pdf(data, pages_per_chunk()) if mime == "application/pdf" else [data]
     if len(chunks) == 1:
         results = [_parse_chunk(workspace, file_name, mime, chunks[0])]
     else:

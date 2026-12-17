@@ -159,9 +159,9 @@ class _PerChunkApiClient:
 
 
 def test_split_pdf_chunks_long_pdfs_and_leaves_short_or_unreadable_ones_alone():
-    short = _pdf(docs.PAGES_PER_CHUNK)
-    assert docs.split_pdf(short) == [short]
-    assert docs.split_pdf(b"%PDF-1.4") == [b"%PDF-1.4"]
+    short = _pdf(4)
+    assert docs.split_pdf(short, pages_per_chunk=4) == [short]
+    assert docs.split_pdf(b"%PDF-1.4", pages_per_chunk=4) == [b"%PDF-1.4"]
 
     from pypdf import PdfReader
 
@@ -186,6 +186,60 @@ def test_parse_document_keeps_readable_chunks_when_some_chunks_have_no_text():
     parsed = parse_document(workspace, "long.pdf", _pdf(10))
 
     assert parsed.text.count("chunk of") == 2
+
+
+class _FakeAiFunctions:
+    def __init__(self, document, error_status=None):
+        self.response = SimpleNamespace(document=document, error_status=error_status or [])
+        self.calls = []
+
+    def ai_parse_document(self, content, options=None):
+        self.calls.append((content, options))
+        return self.response
+
+
+def test_parse_document_routes_to_managed_service_when_endpoint_is_ai_parse_document(monkeypatch):
+    monkeypatch.setattr(docs, "PARSE_ENDPOINT", docs.MANAGED_PARSE_SERVICE)
+    workspace = _FakeWorkspace({"document": PARSED, "error_status": []})
+    workspace.ai_functions = _FakeAiFunctions(PARSED)
+
+    parsed = parse_document(workspace, "scan.png", b"\x89PNG")
+
+    assert workspace.api_client.calls == []
+    content, options = workspace.ai_functions.calls[0]
+    assert content == "data:image/png;base64," + base64.b64encode(b"\x89PNG").decode()
+    assert options.version == "2.0"
+    assert parsed.pages == 1
+    assert "Revenue grew 12%." in parsed.text
+
+
+def test_managed_service_failures_surface_their_reason(monkeypatch):
+    monkeypatch.setattr(docs, "PARSE_ENDPOINT", docs.MANAGED_PARSE_SERVICE)
+    workspace = _FakeWorkspace({})
+    workspace.ai_functions = _FakeAiFunctions(
+        {"pages": [], "elements": []}, [SimpleNamespace(error_message="page is blank")]
+    )
+
+    with pytest.raises(DocumentError, match="page is blank") as error:
+        parse_document(workspace, "scan.png", b"\x89PNG")
+    assert error.value.status_code == 422
+
+
+def test_chunk_size_depends_on_the_parse_backend(monkeypatch):
+    monkeypatch.setattr(docs, "PARSE_ENDPOINT", "ai-parse-document-fmapi")
+    assert docs.pages_per_chunk() == 4
+    monkeypatch.setattr(docs, "PARSE_ENDPOINT", docs.MANAGED_PARSE_SERVICE)
+    assert docs.pages_per_chunk() == 100
+
+
+def test_managed_service_receives_a_ten_page_pdf_in_one_request(monkeypatch):
+    monkeypatch.setattr(docs, "PARSE_ENDPOINT", docs.MANAGED_PARSE_SERVICE)
+    workspace = _FakeWorkspace({})
+    workspace.ai_functions = _FakeAiFunctions(PARSED)
+
+    parse_document(workspace, "long.pdf", _pdf(10))
+
+    assert len(workspace.ai_functions.calls) == 1
 
 
 def test_parse_document_rejects_empty_and_unsupported_uploads_before_calling_the_endpoint():

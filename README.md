@@ -67,10 +67,13 @@ it at runtime.
 ### 7. Point document parsing at your `ai_parse_document` endpoint in `agent/documents.py`
 
 ```python
-PARSE_ENDPOINT = "ai-parse-document-fmapi"   # the model serving endpoint name in your workspace
+PARSE_ENDPOINT = "ai-parse-document-fmapi"   # a model serving endpoint name in your workspace
+# PARSE_ENDPOINT = "ai_parse_document"       # or the managed ai_parse_document AI Functions service
 ```
 
-Document uploads in the chat are sent to this serving endpoint, which must be in the same workspace as the app.
+Set `PARSE_ENDPOINT` to `"ai_parse_document"` to send uploads to the managed `ai_parse_document`
+AI Functions service. Any other value is used as the name of a model serving endpoint, which must be in the
+same workspace as the app.
 
 ### Run locally and deploy
 

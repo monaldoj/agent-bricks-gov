@@ -10,14 +10,18 @@ from __future__ import annotations
 
 import base64
 import html
+import io
 import json
 import re
 import threading
 import uuid
 from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import PurePath
 from typing import TYPE_CHECKING, Any
+
+from pypdf import PdfReader, PdfWriter
 
 if TYPE_CHECKING:
     from databricks.sdk import WorkspaceClient
@@ -117,20 +121,23 @@ def document_text(document: Any) -> str:
 PARSE_ENDPOINT = "ai-parse-document-fmapi"
 
 
-def parse_document(workspace: WorkspaceClient, name: str, data: bytes) -> ParsedDocument:
-    """Parse one upload with the ``ai-parse-document-fmapi`` model serving endpoint and return its plain text.
+# The endpoint parses at most this many pages per request, so longer PDFs are split into chunks.
+PAGES_PER_CHUNK = 4
+# Chunk requests in flight at once for one upload.
+MAX_PARALLEL_CHUNKS = 8
 
-    The endpoint lives in the same workspace as the agent deployment (``workspace`` points there). The
-    file goes inline as base64, so no Unity Catalog volume is needed. This call blocks; run it in a
-    worker thread from async code.
-    """
-    file_name = PurePath(name).name
-    mime = mime_type_for(file_name)
-    if not data:
-        raise DocumentError("The file is empty.")
-    if len(data) > MAX_UPLOAD_BYTES:
-        raise DocumentError("Files must be 100 MB or smaller.", status_code=413)
 
+@dataclass(frozen=True)
+class _ChunkResult:
+    text: str
+    pages: int
+    error: str | None
+
+
+def _parse_chunk(
+    workspace: WorkspaceClient, file_name: str, mime: str, data: bytes
+) -> _ChunkResult:
+    """One request to the parse endpoint."""
     body = {
         "dataframe_records": [
             {
@@ -148,19 +155,78 @@ def parse_document(workspace: WorkspaceClient, name: str, data: bytes) -> Parsed
     predictions = reply.get("predictions") or []
     result = json.loads(predictions[0]["response"]) if predictions else {}
     document = result.get("document") or {}
-    text = document_text(document)
+    failures = result.get("error_status") or []
+    pages = document.get("pages") or []
+    return _ChunkResult(
+        text=document_text(document),
+        pages=len(pages) if isinstance(pages, list) else 0,
+        error=(failures[0].get("error_message") if failures else None),
+    )
+
+
+def split_pdf(data: bytes, pages_per_chunk: int = PAGES_PER_CHUNK) -> list[bytes]:
+    """Split a PDF into chunks of at most ``pages_per_chunk`` pages, in page order.
+
+    Returns ``[data]`` unchanged when the PDF is short enough or cannot be read locally (for example
+    it is malformed or encrypted); the endpoint then gets the original file and reports any problem.
+    """
+    try:
+        reader = PdfReader(io.BytesIO(data))
+        if reader.is_encrypted:
+            return [data]
+        total = len(reader.pages)
+    except Exception:
+        return [data]
+    if total <= pages_per_chunk:
+        return [data]
+
+    chunks: list[bytes] = []
+    for start in range(0, total, pages_per_chunk):
+        writer = PdfWriter()
+        for index in range(start, min(start + pages_per_chunk, total)):
+            writer.add_page(reader.pages[index])
+        buffer = io.BytesIO()
+        writer.write(buffer)
+        chunks.append(buffer.getvalue())
+    return chunks
+
+
+def parse_document(workspace: WorkspaceClient, name: str, data: bytes) -> ParsedDocument:
+    """Parse one upload with the ``ai-parse-document-fmapi`` model serving endpoint and return its plain text.
+
+    The endpoint lives in the same workspace as the agent deployment (``workspace`` points there). The
+    file goes inline as base64, so no Unity Catalog volume is needed. PDFs longer than
+    ``PAGES_PER_CHUNK`` pages are split and the chunks parsed in parallel, then joined in page order.
+    This call blocks; run it in a worker thread from async code.
+    """
+    file_name = PurePath(name).name
+    mime = mime_type_for(file_name)
+    if not data:
+        raise DocumentError("The file is empty.")
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise DocumentError("Files must be 100 MB or smaller.", status_code=413)
+
+    chunks = split_pdf(data) if mime == "application/pdf" else [data]
+    if len(chunks) == 1:
+        results = [_parse_chunk(workspace, file_name, mime, chunks[0])]
+    else:
+        with ThreadPoolExecutor(max_workers=min(MAX_PARALLEL_CHUNKS, len(chunks))) as pool:
+            # map() keeps chunk order, so the joined text stays in page order.
+            results = list(
+                pool.map(lambda chunk: _parse_chunk(workspace, file_name, mime, chunk), chunks)
+            )
+
+    text = "\n\n".join(result.text for result in results if result.text)
     if not text:
-        failures = result.get("error_status") or []
-        reason = (
-            failures[0].get("error_message") if failures else None
-        ) or "the file contains no readable text"
+        reason = next((r.error for r in results if r.error), None) or (
+            "the file contains no readable text"
+        )
         raise DocumentError(f"Could not read {file_name}: {reason}.", status_code=422)
 
-    pages = document.get("pages") or []
     return ParsedDocument(
         id=uuid.uuid4().hex,
         name=file_name,
-        pages=len(pages) if isinstance(pages, list) else 0,
+        pages=sum(result.pages for result in results),
         text=text,
     )
 

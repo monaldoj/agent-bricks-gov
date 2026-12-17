@@ -1,6 +1,8 @@
 import asyncio
 import base64
+import io
 import json
+import threading
 import uuid
 from types import SimpleNamespace
 
@@ -114,6 +116,76 @@ def test_parse_document_reports_pages_that_failed_to_read():
         parse_document(workspace, "scan.png", b"\x89PNG")
     assert error.value.status_code == 422
     assert "page is blank" in str(error.value)
+
+
+def _pdf(page_count: int) -> bytes:
+    from pypdf import PdfWriter
+
+    writer = PdfWriter()
+    for _ in range(page_count):
+        writer.add_blank_page(width=72, height=72)
+    buffer = io.BytesIO()
+    writer.write(buffer)
+    return buffer.getvalue()
+
+
+class _PerChunkApiClient:
+    """Answers each chunk with text naming its page count; records chunks across threads."""
+
+    def __init__(self, fail_chunks: int = 0):
+        self.lock = threading.Lock()
+        self.chunks = []
+        self.fail_chunks = fail_chunks
+
+    def do(self, method, path, body=None, **_):
+        from pypdf import PdfReader
+
+        data = base64.b64decode(body["dataframe_records"][0]["file_b64"])
+        pages = len(PdfReader(io.BytesIO(data)).pages)
+        with self.lock:
+            index = len(self.chunks)
+            self.chunks.append(pages)
+        if index < self.fail_chunks:
+            result = {"document": {"pages": [], "elements": []}, "error_status": [{"error_message": "blank"}]}
+        else:
+            result = {
+                "document": {
+                    "pages": [{"id": i} for i in range(pages)],
+                    "elements": [{"content": f"chunk of {pages}"}],
+                },
+                "error_status": [],
+            }
+        return {"predictions": [{"response": json.dumps(result)}]}
+
+
+def test_split_pdf_chunks_long_pdfs_and_leaves_short_or_unreadable_ones_alone():
+    short = _pdf(docs.PAGES_PER_CHUNK)
+    assert docs.split_pdf(short) == [short]
+    assert docs.split_pdf(b"%PDF-1.4") == [b"%PDF-1.4"]
+
+    from pypdf import PdfReader
+
+    chunks = docs.split_pdf(_pdf(10), pages_per_chunk=4)
+    assert [len(PdfReader(io.BytesIO(c)).pages) for c in chunks] == [4, 4, 2]
+
+
+def test_parse_document_splits_long_pdfs_and_sums_pages():
+    workspace = SimpleNamespace(api_client=_PerChunkApiClient())
+
+    parsed = parse_document(workspace, "long.pdf", _pdf(10))
+
+    assert sorted(workspace.api_client.chunks) == [2, 4, 4]
+    assert parsed.pages == 10
+    # Chunks are joined in page order regardless of which request finished first.
+    assert parsed.text == "chunk of 4\n\nchunk of 4\n\nchunk of 2"
+
+
+def test_parse_document_keeps_readable_chunks_when_some_chunks_have_no_text():
+    workspace = SimpleNamespace(api_client=_PerChunkApiClient(fail_chunks=1))
+
+    parsed = parse_document(workspace, "long.pdf", _pdf(10))
+
+    assert parsed.text.count("chunk of") == 2
 
 
 def test_parse_document_rejects_empty_and_unsupported_uploads_before_calling_the_endpoint():
